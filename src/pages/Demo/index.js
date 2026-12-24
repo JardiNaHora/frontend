@@ -21,7 +21,10 @@ const DESTINATIONS = {
   CAMPUS: "Indo para o IFCE Maracanaú",
 };
 
-export const Demo = () => {
+const fromApi = () =>
+  axios.get(BACKEND_URL + "/position").then(({ data }) => data);
+
+export const Demo = ({ getPosition = fromApi, serverless = false }) => {
   const box = useRef(null);
   const [position, setPosition] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -51,7 +54,7 @@ export const Demo = () => {
     const update = async () => {
       if (document.hidden) return;
       try {
-        const { data } = await axios.get(BACKEND_URL + "/position");
+        const data = await getPosition();
         const at = [data.lat, data.lng];
         if (van) van.setLatLng(at);
         else
@@ -72,7 +75,7 @@ export const Demo = () => {
       clearInterval(intervalId);
       map.remove();
     };
-  }, []);
+  }, [getPosition]);
 
   let status = "Procurando a Jardineira. A primeira resposta pode demorar.";
   if (failed) status = "O servidor não respondeu. Tentando de novo.";
@@ -92,7 +95,19 @@ export const Demo = () => {
         )}
       </div>
       <div className="demo-mapa" ref={box} role="region" aria-label="Mapa da Jardineira" />
-      <a href="/login">Entrar no painel</a>
+      {serverless ? (
+        <footer>
+          <p>
+            Esta página não pede login, não usa a sua localização e não grava cookies. O fundo do
+            mapa vem do OpenStreetMap, que recebe o endereço IP de quem acessa (
+            <a href="https://osmfoundation.org/wiki/Privacy_Policy">política de privacidade</a>). A
+            hospedagem também registra acessos.
+          </p>
+          <a href="https://github.com/JardiNaHora">Ver o código no GitHub</a>
+        </footer>
+      ) : (
+        <a href="/login">Entrar no painel</a>
+      )}
     </main>
   );
 };

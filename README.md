@@ -18,6 +18,10 @@ Copie `.env-template` para `.env` e preencha:
 
 Use `npm ci` e `npm run dev`. A página `/demonstracao` mostra o mapa sem login.
 
+### Demonstração sem servidor
+
+`REACT_APP_DEMO=true npm run build` gera só o mapa, com a posição simulada no navegador: sem login, API, banco ou cookies. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages`, que o GitHub Pages pode servir sem custo.
+
 ## Contribuir
 
 Se você deseja contribuir para o desenvolvimento do frontend, fique à vontade para enviar um pull request no repositório [https://github.com/JardiNaHora/frontend](https://github.com/JardiNaHora/frontend).

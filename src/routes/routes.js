@@ -1,4 +1,4 @@
-import { React, Fragment, useState } from "react";
+import React, { Fragment, useState } from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 
 import { Login } from "../pages/Login";

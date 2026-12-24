@@ -42,10 +42,21 @@
   font-weight: 700;
 }
 
-.demo > a {
+.demo > a,
+.demo footer > a {
   align-self: flex-start;
+  display: inline-block;
   padding: 12px 0;
+}
+
+.demo > a,
+.demo footer a {
   color: #006400;
+}
+
+.demo footer p {
+  max-width: 70ch;
+  margin: 0;
 }
 
 .demo a:focus-visible {
