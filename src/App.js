@@ -1,18 +1,34 @@
 import React from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Moldura } from "./components/Moldura";
+import { Avisos } from "./pages/Avisos";
+import { Cadastros } from "./pages/Cadastros";
+import { Entrar } from "./pages/Entrar";
+import { Historico } from "./pages/Historico";
+import { Horarios } from "./pages/Horarios";
+import { Mais } from "./pages/Mais";
+import { Ocorrencia } from "./pages/Ocorrencia";
+import { Rastreio } from "./pages/Rastreio";
+import { Relatorio } from "./pages/Relatorio";
+import { Veiculo } from "./pages/Veiculo";
 
-import { AppRoutes } from "./routes/routes";
-import { BrowserRouter } from "react-router-dom";
-
-import "./App.css";
-
-function App() {
+export default function App({ demonstracao }) {
   return (
-    <div className="grid-container">
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </div>
+    <Routes>
+      {!demonstracao && <Route path="/login" element={<Entrar />} />}
+      {!demonstracao && <Route path="/demonstracao" element={<Moldura publica><Rastreio /></Moldura>} />}
+      <Route element={<Moldura demonstracao={demonstracao} />}>
+        <Route path="/home" element={<Rastreio />} />
+        <Route path="/viagens" element={<Horarios />} />
+        <Route path="/notificacoes" element={<Avisos />} />
+        <Route path="/historico-viagens" element={<Historico />} />
+        <Route path="/mais" element={<Mais demonstracao={demonstracao} />} />
+        <Route path="/relatorio-criar" element={<Relatorio />} />
+        <Route path="/ocorrencia" element={<Ocorrencia />} />
+        <Route path="/registrar-veiculo" element={<Veiculo />} />
+        <Route path="/gerenciar-cadastro" element={<Cadastros />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/home" replace />} />
+    </Routes>
   );
 }
-
-export default App;

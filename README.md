@@ -1,33 +1,43 @@
-# JardiNaHora - Frontend
+# JardiNaHora: painel
 
-## Visão Geral
+Mostra onde está a Jardineira, o ônibus entre o IFCE Maracanaú e a estação de metrô Virgílio Távora. React, Redux e Leaflet.
 
-O frontend do Sistema de Monitoramento da Jardineira é uma aplicação web desenvolvida em React, uma biblioteca JavaScript amplamente reconhecida para a criação de interfaces de usuário responsivas e interativas. Ele é a interface principal para os usuários finais, permitindo que eles visualizem em tempo real a localização da "Jardineira", obtenham informações sobre o horário de chegada e tenham acesso a notificações relevantes.
+Demonstração com dados fictícios: <https://jardinahora.github.io/frontend/>.
 
-## Segurança
+## Rodar
 
-O frontend do Sistema de Monitoramento da Jardineira implementa as seguintes medidas de segurança para proteger os dados dos usuários:
+Copie `.env-template` para `.env` e preencha `REACT_APP_BACKEND_URL` com o endereço da API, sem barra no fim.
 
-* **Autenticação e autorização:** Todos os usuários precisam se autenticar antes de acessar o sistema. Os usuários são autorizados a acessar apenas as informações que são relevantes para suas funções.
+```bash
+npm ci
+npm run dev
+npm test -- --watchAll=false
+```
 
-## Rodar e publicar
+## Telas
 
-Copie `.env-template` para `.env` e preencha:
+| Tela | Quem usa | Origem dos dados |
+| --- | --- | --- |
+| Rastreio (`/home`; sem login em `/demonstracao`) | Todos | API, `GET /position` |
+| Horários | Todos | Quadro de 2023, em `src/services/horarios.js` |
+| Avisos | Todos | API, `/api/notifications` |
+| Histórico de viagens | Todos | API, `/travel/byDateRange` |
+| Relatório, com PDF | Administração | API, `/travel/byDateRange` |
+| Ocorrência | Administração | Só na memória da página: a API ainda não guarda |
+| Veículo e Cadastros | Administração | API |
 
-* `REACT_APP_BACKEND_URL`: endereço da API, sem barra no fim.
+A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a API.
 
-Use `npm ci` e `npm run dev`. A página `/demonstracao` mostra o mapa sem login.
+## Organização
 
-### Demonstração sem servidor
+- `src/pages`: uma tela por arquivo. `src/components/Moldura.js`: menu, sessão e foco ao trocar de tela.
+- `src/estilo.css`: todas as cores e medidas, nos temas claro e escuro.
+- `src/services/ficticio.js`: respostas da demonstração.
 
-No ar em <https://jardinahora.github.io/frontend/>.
+## Demonstração sem servidor
 
-`REACT_APP_DEMO=true npm run build` gera só o mapa, com a posição simulada no navegador: sem login, API, banco ou cookies. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages`, que o GitHub Pages pode servir sem custo.
-
-## Contribuir
-
-Se você deseja contribuir para o desenvolvimento do frontend, fique à vontade para enviar um pull request no repositório [https://github.com/JardiNaHora/frontend](https://github.com/JardiNaHora/frontend).
+`sh scripts/demonstracao.sh` gera o painel inteiro com dados fictícios: sem login, API, banco ou cookies. O fundo do mapa vem do OpenStreetMap, que recebe o IP de quem abre. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages` a cada envio ao branch `demonstracao`.
 
 ## Licença
 
-O frontend do Sistema de Monitoramento da Jardineira é licenciado sob a licença [MIT](https://opensource.org/licenses/MIT).
+[MIT](https://opensource.org/licenses/MIT)

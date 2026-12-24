@@ -1,0 +1,38 @@
+import { agoraNoCampus, diasUteis, horariosDoDia, proximoHorario } from "./horarios";
+
+const quarta = "2026-12-23";
+const sabado = "2026-12-26";
+
+test("usa a hora do Ceará, mesmo perto da meia-noite", () => {
+  expect(agoraNoCampus(new Date("2026-12-24T01:30:00Z"))).toEqual({ dia: quarta, hora: "22:30" });
+});
+
+test("não há viagem no fim de semana", () => {
+  expect(horariosDoDia(sabado)).toEqual([]);
+});
+
+test("a semana vai de segunda a sexta; no fim de semana mostra a próxima", () => {
+  expect(diasUteis(quarta)).toEqual(["2026-12-21", "2026-12-22", quarta, "2026-12-24", "2026-12-25"]);
+  expect(diasUteis(sabado)[0]).toBe("2026-12-28");
+  expect(diasUteis("2026-12-27")[0]).toBe("2026-12-28");
+});
+
+test("diz se o horário já começou ou qual é o próximo", () => {
+  expect(proximoHorario({ dia: quarta, hora: "07:30" })).toMatchObject({ inicio: "07:00", agora: true });
+  expect(proximoHorario({ dia: quarta, hora: "08:00" })).toMatchObject({ inicio: "09:45", agora: false });
+  expect(proximoHorario({ dia: quarta, hora: "08:00" }, [], "CAMPUS")).toMatchObject({ inicio: "13:00" });
+});
+
+test("depois da última viagem, aponta o próximo dia útil", () => {
+  expect(proximoHorario({ dia: "2026-12-25", hora: "22:00" })).toMatchObject({ dia: "2026-12-28", inicio: "07:00" });
+});
+
+test("ocorrências cancelam ou acrescentam só nos dias marcados", () => {
+  const cancelar = { tipo: "REMOVER", de: quarta, ate: quarta, inicio: "07:00", fim: "10:00" };
+  const extra = { tipo: "ADICIONAR", de: quarta, ate: quarta, inicio: "22:00", fim: "22:10", viagens: 1, destino: "METRO" };
+  const dia = horariosDoDia(quarta, [cancelar, extra]);
+  expect(dia.filter((h) => h.cancelado).map((h) => h.inicio)).toEqual(["07:00", "09:45"]);
+  expect(dia[dia.length - 1]).toMatchObject({ inicio: "22:00", extra: true });
+  expect(horariosDoDia("2026-12-24", [cancelar, extra])).toHaveLength(9);
+  expect(proximoHorario({ dia: quarta, hora: "06:00" }, [cancelar])).toMatchObject({ inicio: "11:45" });
+});

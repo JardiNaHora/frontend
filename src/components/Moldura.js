@@ -1,0 +1,117 @@
+import React, { useEffect, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import MaisIcon from "@mui/icons-material/MoreHoriz";
+import SairIcon from "@mui/icons-material/Logout";
+import api from "../services/api";
+import { fetchUnreadCount } from "../services/notifications";
+import { contouAvisos, entrou, falhou, saiu } from "../store";
+import { ADMINISTRACAO, endereco, OUTRAS, PRINCIPAIS } from "./telas";
+
+const Item = ({ para, nome, Icone, naoLidas }) => (
+  <NavLink to={para}>
+    <Icone aria-hidden="true" />
+    <span>{nome}</span>
+    {naoLidas > 0 && (
+      <b className="contador">
+        {naoLidas > 9 ? "9+" : naoLidas}
+        <span className="oculto"> {naoLidas === 1 ? "não lido" : "não lidos"}</span>
+      </b>
+    )}
+  </NavLink>
+);
+
+const TELAS = [...PRINCIPAIS, ...OUTRAS, ...ADMINISTRACAO, { para: "/mais", nome: "Mais" }];
+const ehAdministracao = (caminho) => ADMINISTRACAO.some((tela) => tela.para === caminho);
+
+export const Moldura = ({ publica, demonstracao, children }) => {
+  const dispatch = useDispatch();
+  const { estado, admin, naoLidas } = useSelector((state) => state.sessao);
+  const { pathname } = useLocation();
+  const principal = useRef(null);
+  const anterior = useRef(pathname);
+
+  useEffect(() => {
+    if (publica) return undefined;
+    api
+      .get("/home/auth")
+      .then(({ data }) => {
+        if (!data.isAuthenticated) return dispatch(saiu());
+        const papeis = (data.roles || []).map((papel) => papel.authority);
+        return dispatch(entrou({ nome: data.username || "", admin: papeis.includes("ADMIN") }));
+      })
+      .catch(() => dispatch(falhou()));
+    return undefined;
+  }, [dispatch, publica]);
+
+  useEffect(() => {
+    if (estado !== "dentro") return undefined;
+    const contar = () =>
+      fetchUnreadCount()
+        .then((total) => dispatch(contouAvisos(Number(total) || 0)))
+        .catch(() => {});
+    contar();
+    const relogio = setInterval(contar, 15000);
+    return () => clearInterval(relogio);
+  }, [dispatch, estado]);
+
+  // Ao trocar de tela, o título muda e o foco vai para o conteúdo novo.
+  useEffect(() => {
+    const tela = TELAS.find(({ para }) => para === pathname);
+    document.title = tela ? `${tela.nome} | JardiNaHora` : "JardiNaHora";
+    if (anterior.current !== pathname) {
+      principal.current?.focus();
+      window.scrollTo(0, 0);
+    }
+    anterior.current = pathname;
+  }, [pathname]);
+
+  if (!publica && estado === "fora") return <Navigate to="/login" replace />;
+
+  const pular = (evento) => {
+    evento.preventDefault();
+    principal.current.focus();
+  };
+  const conteudo = () => {
+    if (publica) return children;
+    if (estado === "carregando") return <p role="status">Abrindo…</p>;
+    if (estado === "erro")
+      return <p className="erro" role="alert">O servidor não respondeu. Recarregue a página para tentar de novo.</p>;
+    if (ehAdministracao(pathname) && !admin)
+      return <p className="erro" role="alert">Só a administração abre esta tela.</p>;
+    return <Outlet />;
+  };
+
+  return (
+    <div className={publica ? "moldura publica" : "moldura"}>
+      <a className="pular" href="#conteudo" onClick={pular}>Pular para o conteúdo</a>
+      <header>
+        <Link className="marca" to={publica ? "/demonstracao" : "/home"}>JardiNaHora</Link>
+        {publica && <Link className="entrar" to="/login">Entrar no painel</Link>}
+        {!publica && (
+          <nav aria-label="Telas">
+            {PRINCIPAIS.map((tela) => (
+              <Item key={tela.para} {...tela} naoLidas={tela.para === "/notificacoes" ? naoLidas : 0} />
+            ))}
+            <div className="so-larga">
+              {OUTRAS.map((tela) => <Item key={tela.para} {...tela} />)}
+              {admin && <p id="administracao">Administração</p>}
+              {admin && ADMINISTRACAO.map((tela) => <Item key={tela.para} {...tela} />)}
+              {!demonstracao && <a href={endereco("/logout")}><SairIcon aria-hidden="true" /><span>Sair</span></a>}
+            </div>
+            <div className="so-estreita"><Item para="/mais" nome="Mais" Icone={MaisIcon} /></div>
+          </nav>
+        )}
+      </header>
+      <main id="conteudo" ref={principal} tabIndex={-1}>
+        {demonstracao && (
+          <p className="faixa">
+            Demonstração com dados fictícios. O que você digitar não sai do navegador.{" "}
+            <a href="https://github.com/JardiNaHora">Ver o código</a>
+          </p>
+        )}
+        {conteudo()}
+      </main>
+    </div>
+  );
+};
