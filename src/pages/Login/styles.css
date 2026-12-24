@@ -145,3 +145,10 @@ body {
     max-width: 100vw;
   }
 }
+
+.ver-demonstracao {
+  display: inline-block;
+  margin-top: 1em;
+  padding: 12px 0;
+  color: #006400;
+}

@@ -11,6 +11,7 @@ import { ReportHistory } from "../pages/Report/History";
 import { ChangeRole } from "../pages/ChangeRole";
 import { RegisterVehicle } from "../pages/RegisterVehicle";
 import { GenerateOccurrence } from "../pages/Ocorrencia/Gerar";
+import { Demo } from "../pages/Demo";
 import { Travels } from "../pages/Travels";
 import { Notifications } from "../pages/Notifications";
 
@@ -23,11 +24,12 @@ export const AppRoutes = () => {
   };
 
   const isAuthRoute =
-    location.pathname === "/" || location.pathname.startsWith("/login");
+    ["/", "/demonstracao"].includes(location.pathname) ||
+    location.pathname.startsWith("/login");
 
   return (
     <Fragment>
-      {/* Excluir Header e Sidebar nas rotas de autenticação */}
+      {/* Excluir Header e Sidebar nas rotas sem login */}
       {!isAuthRoute && (
         <>
           <Header OpenSidebar={OpenSidebar} />
@@ -41,6 +43,7 @@ export const AppRoutes = () => {
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/demonstracao" element={<Demo />} />
         <Route path="/home" element={<Home />} />
         <Route path="/historico-viagens" element={<History />} />
         <Route path="/relatorio-criar" element={<NewReport />} />

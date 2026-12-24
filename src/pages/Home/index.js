@@ -39,8 +39,7 @@ export const Home = () => {
     axios
       .get(BACKEND_URL + "/home/auth", { withCredentials: true })
       .then((response) => {
-        console.log(response);
-        if (response.data.auth.details.sessionId) {
+        if (response.data.isAuthenticated) {
           dispatch(setAuthenticated(true));
         } else {
           dispatch(setAuthenticated(false));

@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import authReducer from './store/slice';
 import App from './App';
 import 'leaflet/dist/leaflet.css';
+import './services/csrf';
 
 const store = configureStore({
   reducer: {

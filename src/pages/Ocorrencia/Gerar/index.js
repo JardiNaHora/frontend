@@ -50,10 +50,9 @@ export const GenerateOccurrence = () => {
     axios
       .get(BACKEND_URL + "/home/auth", { withCredentials: true })
       .then((response) => {
-        console.log(response);
         if (
-          response.data.auth.details.sessionId &&
-          response.data.auth.authorities[0].authority === "USER"
+          response.data.isAuthenticated &&
+          response.data.roles.some((role) => role.authority === "USER")
         ) {
           dispatch(setAuthenticated(true));
         } else {

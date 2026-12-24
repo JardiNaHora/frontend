@@ -10,6 +10,14 @@ O frontend do Sistema de Monitoramento da Jardineira implementa as seguintes med
 
 * **Autenticação e autorização:** Todos os usuários precisam se autenticar antes de acessar o sistema. Os usuários são autorizados a acessar apenas as informações que são relevantes para suas funções.
 
+## Rodar e publicar
+
+Copie `.env-template` para `.env` e preencha:
+
+* `REACT_APP_BACKEND_URL`: endereço da API, sem barra no fim.
+
+Use `npm ci` e `npm run dev`. A página `/demonstracao` mostra o mapa sem login.
+
 ## Contribuir
 
 Se você deseja contribuir para o desenvolvimento do frontend, fique à vontade para enviar um pull request no repositório [https://github.com/JardiNaHora/frontend](https://github.com/JardiNaHora/frontend).

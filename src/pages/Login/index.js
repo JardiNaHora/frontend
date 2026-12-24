@@ -157,6 +157,9 @@ export const Login = () => {
         )}
         {/* Botão para fazer login com o Google */}
         <button onClick={handleLoginWithGoogle}>Logar com o Google</button>
+        <a className="ver-demonstracao" href="/demonstracao">
+          Ver o mapa sem fazer login
+        </a>
       </div>
     </div>
   );
