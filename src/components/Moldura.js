@@ -45,6 +45,12 @@ export const Moldura = ({ publica, demonstracao, children }) => {
   }, [dispatch, publica]);
 
   useEffect(() => {
+    const encerrar = () => dispatch(saiu());
+    window.addEventListener("sessao-encerrada", encerrar);
+    return () => window.removeEventListener("sessao-encerrada", encerrar);
+  }, [dispatch]);
+
+  useEffect(() => {
     if (estado !== "dentro") return undefined;
     const contar = () =>
       fetchUnreadCount()

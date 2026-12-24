@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
-import { agoraNoCampus, DESTINOS } from "../services/horarios";
+import { agoraNoCampus, DESTINOS, problemaDaOcorrencia } from "../services/horarios";
 import { registrou } from "../store";
 
 export const Ocorrencia = () => {
@@ -9,20 +9,20 @@ export const Ocorrencia = () => {
   const hoje = agoraNoCampus().dia;
   const vazia = { tipo: "REMOVER", de: hoje, ate: hoje, inicio: "", fim: "", destino: "METRO", viagens: 1, motivo: "" };
   const [dados, setDados] = useState(vazia);
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState(null);
   const [feito, setFeito] = useState(false);
-  const campo = (nome) => ({ id: nome, value: dados[nome], required: true, onChange: (e) => setDados({ ...dados, [nome]: e.target.value }) });
+  const campo = (nome) => ({ id: nome, value: dados[nome], required: true, "aria-invalid": erro?.campo === nome, "aria-describedby": erro?.campo === nome ? "erro" : undefined, onChange: (e) => setDados({ ...dados, [nome]: e.target.value }) });
 
   const enviar = (evento) => {
     evento.preventDefault();
     setFeito(false);
-    if (dados.fim <= dados.inicio) {
-      setErro("O fim precisa ser depois do início.");
-      document.getElementById("fim").focus();
+    const problema = problemaDaOcorrencia(dados);
+    setErro(problema);
+    if (problema) {
+      document.getElementById(problema.campo).focus();
       return;
     }
     dispatch(registrou({ ...dados, viagens: Number(dados.viagens) }));
-    setErro("");
     setFeito(true);
     setDados(vazia);
   };
@@ -43,7 +43,7 @@ export const Ocorrencia = () => {
           <div className="campo"><label htmlFor="de">Do dia</label><input type="date" {...campo("de")} /></div>
           <div className="campo"><label htmlFor="ate">Até o dia</label><input type="date" min={dados.de} {...campo("ate")} /></div>
           <div className="campo"><label htmlFor="inicio">Das</label><input type="time" {...campo("inicio")} /></div>
-          <div className="campo"><label htmlFor="fim">Às</label><input type="time" aria-invalid={Boolean(erro)} aria-describedby={erro ? "erro-fim" : undefined} {...campo("fim")} />{erro && <span id="erro-fim" className="erro" role="alert">{erro}</span>}</div>
+          <div className="campo"><label htmlFor="fim">Às</label><input type="time" {...campo("fim")} /></div>
           {dados.tipo === "ADICIONAR" && (
             <>
               <div className="campo"><label htmlFor="destino">Sentido</label><select {...campo("destino")}>{Object.entries(DESTINOS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}</select></div>
@@ -52,6 +52,7 @@ export const Ocorrencia = () => {
           )}
         </div>
         <div className="campo"><label htmlFor="motivo">Motivo</label><textarea rows="3" {...campo("motivo")} /></div>
+        {erro && <p id="erro" className="erro" role="alert">{erro.texto}</p>}
         <button className="principal">Registrar ocorrência</button>
         <small>Vale só neste navegador, até recarregar a página. A API ainda não guarda ocorrências.</small>
       </form>

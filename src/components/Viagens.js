@@ -5,10 +5,11 @@ import { somar } from "../services/viagens";
 export const Viagens = ({ viagens }) => {
   if (!viagens.length) return <p role="status">Nenhuma viagem nesse período. Escolha outras datas.</p>;
   const total = somar(viagens);
+  const dias = new Set(viagens.map((v) => dataCompleta(v.date))).size;
   return (
     <>
       <p role="status" className="resumo">
-        <b>{total.viagens}</b> viagens e <b>{total.km} km</b> em <b>{viagens.length}</b> {viagens.length === 1 ? "dia" : "dias"}
+        <b>{total.viagens}</b> viagens e <b>{total.km} km</b> em <b>{dias}</b> {dias === 1 ? "dia" : "dias"}
       </p>
       <table>
         <caption className="oculto">Viagens por dia</caption>

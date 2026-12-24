@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import api from "../services/api";
 
-const PAPEIS = { USER: "Passageiro", DRIVER: "Motorista", ADMIN: "Administração" };
+const PAPEIS = { DRIVER: "Motorista", ADMIN: "Administração" };
 
 export const Cadastros = () => {
   const [email, setEmail] = useState("");
@@ -27,7 +27,7 @@ export const Cadastros = () => {
     setErro("");
     try {
       await api.post(`/user/${encodeURIComponent(pessoa)}/${papel}`);
-      setFeito(`${pessoa} agora tem o papel ${PAPEIS[papel]}.`);
+      setFeito(`${pessoa} agora também tem acesso de ${PAPEIS[papel]}.`);
     } catch {
       setErro("Não foi possível salvar. Tente de novo.");
     }
@@ -36,7 +36,7 @@ export const Cadastros = () => {
   return (
     <>
       <h1>Cadastros</h1>
-      <p>Encontre uma pessoa pelo e-mail para mudar o que ela pode fazer.</p>
+      <p>Encontre uma pessoa pelo e-mail para dar a ela mais um acesso. Os acessos que ela já tem continuam.</p>
       <form onSubmit={buscar}>
         <div className="campo"><label htmlFor="email">E-mail</label><input id="email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         {process.env.REACT_APP_DEMO === "true" && <small>Na demonstração, experimente rita@exemplo.test.</small>}
@@ -47,13 +47,13 @@ export const Cadastros = () => {
       {pessoa && (
         <form onSubmit={salvar} className="achado">
           <h2>{pessoa}</h2>
-          <div className="campo"><label htmlFor="papel">Novo papel</label>
+          <div className="campo"><label htmlFor="papel">Dar acesso de</label>
             <select id="papel" required value={papel} onChange={(e) => setPapel(e.target.value)}>
               <option value="" disabled>Escolha</option>
               {Object.entries(PAPEIS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
             </select>
           </div>
-          <button className="principal">Salvar papel</button>
+          <button className="principal">Dar acesso</button>
         </form>
       )}
     </>

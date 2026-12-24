@@ -50,6 +50,18 @@ test("servidor fora do ar mostra o que fazer", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("O servidor não respondeu");
 });
 
+test.each(["pagina", "401"])("sessão encerrada (%s) não vira sucesso falso", async (tipo) => {
+  const ficticias = respostasFicticias();
+  api.defaults.adapter = async (config) => {
+    if (config.url !== "/vehicle") return ficticias(config);
+    if (tipo === "401") throw Object.assign(new Error(), { response: { status: 401 }, config });
+    return { data: "<!doctype html><html></html>", status: 200, headers: {}, config };
+  };
+  abrir("/registrar-veiculo");
+  fireEvent.submit((await screen.findByRole("button", { name: "Registrar veículo" })).closest("form"));
+  expect(await screen.findByRole("heading", { name: "Entrar" })).toBeInTheDocument();
+});
+
 test("ocorrência registrada aparece nos horários", async () => {
   abrir("/ocorrencia");
   const dia = diasUteis(agoraNoCampus().dia)[0];
@@ -76,4 +88,5 @@ test("marcar um aviso como lido atualiza o menu", async () => {
   await waitFor(() => expect(within(menu).getByText("2")).toBeInTheDocument());
   fireEvent.click((await screen.findAllByRole("button", { name: /Marcar como lido/ }))[0]);
   await waitFor(() => expect(within(menu).getByText("1")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: /Marcar como lido/ })).toHaveFocus());
 });

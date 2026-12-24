@@ -33,14 +33,26 @@ export function diasUteis(dia) {
 
 export function horariosDoDia(dia, ocorrencias = []) {
   const fimDeSemana = [0, 6].includes(diaDaSemana(dia));
-  let lista = fimDeSemana ? [] : QUADRO;
+  if (fimDeSemana) return [];
+  let lista = QUADRO;
   for (const o of ocorrencias.filter((item) => item.de <= dia && dia <= item.ate)) {
     lista =
       o.tipo === "ADICIONAR"
         ? [...lista, { inicio: o.inicio, fim: o.fim, viagens: o.viagens, destino: o.destino, extra: true }]
-        : lista.map((h) => (h.inicio >= o.inicio && h.fim <= o.fim ? { ...h, cancelado: true } : h));
+        : lista.map((h) => (h.inicio < o.fim && h.fim > o.inicio ? { ...h, cancelado: true } : h));
   }
   return [...lista].sort((a, b) => a.inicio.localeCompare(b.inicio));
+}
+
+// Diz por que a ocorrência não mudaria nada. Vazio quando ela vale.
+export function problemaDaOcorrencia(o) {
+  let dia = o.de;
+  while (dia <= o.ate && [0, 6].includes(diaDaSemana(dia))) dia = somarDias(dia, 1);
+  if (dia > o.ate) return { campo: "de", texto: "Escolha pelo menos um dia de segunda a sexta." };
+  if (o.fim <= o.inicio) return { campo: "fim", texto: "O fim precisa ser depois do início." };
+  if (o.tipo === "REMOVER" && !horariosDoDia(dia, [{ ...o, de: dia, ate: dia }]).some((h) => h.cancelado))
+    return { campo: "inicio", texto: "Não há viagens nesse intervalo. Confira os horários." };
+  return null;
 }
 
 // Primeiro horário que ainda não terminou, em até uma semana.

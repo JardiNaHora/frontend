@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { dataCompleta } from "../services/datas";
+import { agoraNoCampus } from "../services/horarios";
 import { fetchNotifications, fetchUnreadCount, markNotificationAsRead } from "../services/notifications";
 import { contouAvisos } from "../store";
 
@@ -10,6 +11,8 @@ export const Avisos = () => {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState("");
   const [feito, setFeito] = useState("");
+  const titulo = useRef(null);
+  const moverFoco = useRef(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -24,9 +27,17 @@ export const Avisos = () => {
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  // O botão usado some: o foco vai para o próximo ou para o título.
+  useEffect(() => {
+    if (!moverFoco.current) return;
+    moverFoco.current = false;
+    (document.querySelector(".avisos button") || titulo.current).focus();
+  }, [dados]);
+
   const marcar = async (aviso) => {
     try {
       await markNotificationAsRead(aviso.id);
+      moverFoco.current = true;
       setFeito(`“${aviso.title}” marcado como lido.`);
       await carregar();
     } catch {
@@ -37,18 +48,18 @@ export const Avisos = () => {
   const lista = dados?.content || [];
   return (
     <>
-      <h1>Avisos</h1>
+      <h1 ref={titulo} tabIndex={-1}>Avisos</h1>
       <p role="status" className={feito ? "certo" : "oculto"}>{feito}</p>
       {erro && <p role="alert" className="erro">{erro}</p>}
       {!dados && !erro && <p>Carregando…</p>}
-      {dados && !lista.length && <p>Nenhum aviso ainda. Eles aparecem aqui quando a Jardineira estiver perto.</p>}
+      {dados && !lista.length && <p>Nenhum aviso ainda.</p>}
       <ul className="avisos">
         {lista.map((aviso) => (
           <li key={aviso.id} className={aviso.read ? "" : "novo"}>
             <div>
               <h2>{!aviso.read && <span className="etiqueta">Novo</span>} {aviso.title || "Aviso"}</h2>
               <p>{aviso.message}</p>
-              {aviso.sendDate && <small>{dataCompleta(aviso.sendDate)}</small>}
+              {aviso.sendDate && <small>{dataCompleta(agoraNoCampus(new Date(aviso.sendDate)).dia)}</small>}
             </div>
             {!aviso.read && (
               <button type="button" onClick={() => marcar(aviso)}>

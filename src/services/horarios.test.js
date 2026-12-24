@@ -1,4 +1,4 @@
-import { agoraNoCampus, diasUteis, horariosDoDia, proximoHorario } from "./horarios";
+import { agoraNoCampus, diasUteis, horariosDoDia, problemaDaOcorrencia, proximoHorario } from "./horarios";
 
 const quarta = "2026-12-23";
 const sabado = "2026-12-26";
@@ -35,4 +35,17 @@ test("ocorrências cancelam ou acrescentam só nos dias marcados", () => {
   expect(dia[dia.length - 1]).toMatchObject({ inicio: "22:00", extra: true });
   expect(horariosDoDia("2026-12-24", [cancelar, extra])).toHaveLength(9);
   expect(proximoHorario({ dia: quarta, hora: "06:00" }, [cancelar])).toMatchObject({ inicio: "11:45" });
+});
+
+test("cancela o horário que o intervalo atinge só em parte", () => {
+  const parcial = { tipo: "REMOVER", de: quarta, ate: quarta, inicio: "07:30", fim: "08:00" };
+  expect(horariosDoDia(quarta, [parcial])[0]).toMatchObject({ inicio: "07:00", cancelado: true });
+});
+
+test("recusa ocorrência que não mudaria nada", () => {
+  const base = { tipo: "REMOVER", de: quarta, ate: quarta, inicio: "07:00", fim: "08:00" };
+  expect(problemaDaOcorrencia(base)).toBeNull();
+  expect(problemaDaOcorrencia({ ...base, inicio: "08:00", fim: "09:00" }).campo).toBe("inicio");
+  expect(problemaDaOcorrencia({ ...base, tipo: "ADICIONAR", de: sabado, ate: "2026-12-27" }).campo).toBe("de");
+  expect(problemaDaOcorrencia({ ...base, de: sabado, ate: "2026-12-28" })).toBeNull();
 });
