@@ -1,0 +1,20 @@
+{
+  "files": {
+    "main.js": "/frontend/static/js/main.23e90f7f.js",
+    "static/css/638.79d2c45c.chunk.css": "/frontend/static/css/638.79d2c45c.chunk.css",
+    "static/js/638.5f78f82b.chunk.js": "/frontend/static/js/638.5f78f82b.chunk.js",
+    "static/js/346.9ea6e6c1.chunk.js": "/frontend/static/js/346.9ea6e6c1.chunk.js",
+    "static/js/306.22b3bb74.chunk.js": "/frontend/static/js/306.22b3bb74.chunk.js",
+    "static/js/105.06b010f1.chunk.js": "/frontend/static/js/105.06b010f1.chunk.js",
+    "static/media/barlow-semi-condensed-latin-700-normal.woff2": "/frontend/static/media/barlow-semi-condensed-latin-700-normal.0c90c281f8c8874989be.woff2",
+    "static/media/barlow-latin-600-normal.woff2": "/frontend/static/media/barlow-latin-600-normal.7750026b025162207e22.woff2",
+    "static/media/barlow-latin-400-normal.woff2": "/frontend/static/media/barlow-latin-400-normal.bd1dfa097b26c2912bc2.woff2",
+    "static/media/barlow-semi-condensed-latin-700-normal.woff": "/frontend/static/media/barlow-semi-condensed-latin-700-normal.77072704966220d684ed.woff",
+    "static/media/barlow-latin-600-normal.woff": "/frontend/static/media/barlow-latin-600-normal.d22d69f2a2e1566213db.woff",
+    "static/media/barlow-latin-400-normal.woff": "/frontend/static/media/barlow-latin-400-normal.ae87fe97ae916c90ee64.woff",
+    "index.html": "/frontend/index.html"
+  },
+  "entrypoints": [
+    "static/js/main.23e90f7f.js"
+  ]
+}
