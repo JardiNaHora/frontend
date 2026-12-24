@@ -20,6 +20,8 @@ Use `npm ci` e `npm run dev`. A página `/demonstracao` mostra o mapa sem login.
 
 ### Demonstração sem servidor
 
+No ar em <https://jardinahora.github.io/frontend/>.
+
 `REACT_APP_DEMO=true npm run build` gera só o mapa, com a posição simulada no navegador: sem login, API, banco ou cookies. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages`, que o GitHub Pages pode servir sem custo.
 
 ## Contribuir
