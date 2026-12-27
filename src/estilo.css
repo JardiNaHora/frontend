@@ -144,6 +144,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .erro { color: var(--erro); font-weight: 600; }
 .certo { padding: 12px 14px; border-radius: 6px; background: var(--placa); color: #fff; font-weight: 600; }
 .certo a { color: inherit; }
+.certo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.certo button { background: transparent; color: inherit; border-color: currentColor; }
 .cartao { padding: 18px 16px; border: 2px solid var(--placa); border-radius: 8px; background: var(--folha); }
 .cartao h2 { overflow-wrap: anywhere; }
 .dupla { display: grid; gap: 28px; }

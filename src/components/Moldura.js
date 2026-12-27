@@ -28,7 +28,8 @@ const ehAdministracao = (caminho) => ADMINISTRACAO.some((tela) => tela.para === 
 
 export const Moldura = ({ publica, demonstracao, children }) => {
   const dispatch = useDispatch();
-  const { estado, admin, naoLidas } = useSelector((state) => state.sessao);
+  const { estado, admin, naoLidas: total, segurados } = useSelector((state) => state.sessao);
+  const naoLidas = Math.max(0, total - segurados);
   const { pathname } = useLocation();
   const principal = useRef(null);
   const simulado = useHorarioSimulado();
