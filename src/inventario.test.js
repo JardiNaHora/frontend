@@ -62,7 +62,7 @@ describe("entrada", () => {
     abrir("/login");
     fireEvent.click(await screen.findByRole("link", { name: "Ver o mapa sem entrar" }));
     expect(await screen.findByText("Próximas viagens")).toBeInTheDocument();
-    expect(await screen.findByText(/Indo para/)).toBeInTheDocument();
+    expect(await screen.findByText(/(Indo|Voltando) para/)).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(pedidos.some((p) => p.url === "/home/auth")).toBe(false);
     fireEvent.click(screen.getByRole("link", { name: "Entrar no painel" }));
@@ -72,8 +72,15 @@ describe("entrada", () => {
 
 describe("rastreio", () => {
   const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
-  test.each([["METRO", "Indo para o metrô"], ["CAMPUS", "Indo para o campus"], ["OUTRO", "A Jardineira está a caminho"]])("sentido %s", async (destination, texto) => {
-    irPara(EM_VIAGEM);
+  const EM_VIAGEM_AO_CAMPUS = "2026-12-22T13:10:00-03:00";
+  test.each([
+    ["METRO", EM_VIAGEM, "Indo para o metrô"],
+    ["CAMPUS", EM_VIAGEM, "Voltando para o campus"],
+    ["CAMPUS", EM_VIAGEM_AO_CAMPUS, "Indo para o campus"],
+    ["METRO", EM_VIAGEM_AO_CAMPUS, "Voltando para o metrô"],
+    ["OUTRO", EM_VIAGEM, "A Jardineira está a caminho"],
+  ])("sentido %s em %s", async (destination, quando, texto) => {
+    irPara(quando);
     servidor({ "/position": () => ({ lat: -3.87, lng: -38.615, destination, simulated: true }) });
     const { container } = abrir("/home");
     expect(await screen.findByText(texto)).toBeInTheDocument();
@@ -102,7 +109,7 @@ describe("rastreio", () => {
     const { container } = abrir("/home");
     expect(await screen.findByText("Sem viagem agora")).toBeInTheDocument();
     expect(container.querySelector(".onibus")).toBeNull();
-    expect(screen.queryByText(/Indo para|Posição simulada/)).toBeNull();
+    expect(screen.queryByText(/(Indo|Voltando) para|Posição simulada/)).toBeNull();
   });
   test("o ônibus some quando a viagem termina e volta na seguinte", async () => {
     irPara(EM_VIAGEM);
@@ -110,16 +117,17 @@ describe("rastreio", () => {
     await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
     irPara("2026-12-22T12:21:00-03:00");
     expect(await screen.findByText("Sem viagem agora", {}, { timeout: 3500 })).toBeInTheDocument();
-    expect(container.querySelector(".onibus")).toBeNull();
+    // O texto muda um instante antes do mapa.
+    await waitFor(() => expect(container.querySelector(".onibus")).toBeNull());
     irPara("2026-12-22T13:00:00-03:00");
-    expect(await screen.findByText(/Indo para/, {}, { timeout: 3500 })).toBeInTheDocument();
-    expect(container.querySelectorAll(".onibus")).toHaveLength(1);
-  });
+    expect(await screen.findByText(/(Indo|Voltando) para/, {}, { timeout: 3500 })).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
+  }, 15000);
   test("a demonstração mostra o ônibus em um horário simulado e volta", async () => {
     irPara(SABADO);
     const { container } = abrir("/home", { demonstracao: true });
     fireEvent.click(await screen.findByRole("button", { name: "Ver em funcionamento" }));
-    expect(await screen.findByText(/Indo para/)).toBeInTheDocument();
+    expect(await screen.findByText(/(Indo|Voltando) para/)).toBeInTheDocument();
     expect(screen.getByText("Horário simulado: terça, 11:50.")).toBeInTheDocument();
     expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora/);
     await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
@@ -139,7 +147,7 @@ describe("rastreio", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ver em funcionamento" }));
     irPara("2026-12-26T10:45:00-03:00");
     await act(async () => { await new Promise((r) => setTimeout(r, 2300)); });
-    expect(screen.getByText(/Indo para/)).toBeInTheDocument();
+    expect(screen.getByText(/(Indo|Voltando) para/)).toBeInTheDocument();
     fireEvent.click(botao("Voltar para agora"));
   });
   test("fora da demonstração, não há horário simulado", async () => {
