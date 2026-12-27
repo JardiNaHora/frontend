@@ -38,6 +38,7 @@ export const Rastreio = () => {
   const [setas, setSetas] = useState(false);
   const [coberto, setCoberto] = useState(false);
   const mapaRef = useRef(null);
+  const onibusRef = useRef(null);
 
   useEffect(() => {
     const mapa = L.map(caixa.current, { scrollWheelZoom: false, zoomControl: false, zoomSnap: 0.5 });
@@ -79,21 +80,12 @@ export const Rastreio = () => {
         .bindTooltip(nome, { permanent: true, direction: lado, offset: recuo })
         .addTo(mapa);
     }
-    let onibus = null;
     let ativo = true;
     const atualizar = async () => {
       if (document.hidden) return;
       try {
         const dados = await buscarPosicao();
         if (!ativo) return;
-        const em = [dados.lat, dados.lng];
-        if (onibus) onibus.setLatLng(em);
-        else
-          onibus = L.marker(em, {
-            icon: L.divIcon({ html: ONIBUS, className: "onibus", iconSize: [48, 48] }),
-            keyboard: false,
-            alt: "Jardineira",
-          }).addTo(mapa);
         setPosicao(dados);
         setFalhou(false);
       } catch {
@@ -109,21 +101,41 @@ export const Rastreio = () => {
       elemento.removeEventListener("touchstart", tocou);
       elemento.removeEventListener("touchmove", arrastou);
       mapaRef.current = null;
+      onibusRef.current = null;
       mapa.remove();
     };
   }, []);
 
+  const agora = agoraNoCampus();
+  const primeiro = proximoHorario(agora, ocorrencias);
+  // A posição simulada anda o dia todo: fora das viagens, ela não aparece. Uma posição real aparece sempre.
+  const parado = Boolean(posicao?.simulated) && !primeiro?.agora;
+  useEffect(() => {
+    if (!posicao || parado) {
+      onibusRef.current?.remove();
+      onibusRef.current = null;
+      return;
+    }
+    const em = [posicao.lat, posicao.lng];
+    if (onibusRef.current) onibusRef.current.setLatLng(em);
+    else
+      onibusRef.current = L.marker(em, {
+        icon: L.divIcon({ html: ONIBUS, className: "onibus", iconSize: [48, 48] }),
+        keyboard: false,
+        alt: "Jardineira",
+      }).addTo(mapaRef.current);
+  }, [posicao, parado]);
+
   let estado = "Procurando a Jardineira";
   if (falhou) estado = "O servidor não respondeu. Tentando de novo";
+  else if (parado) estado = "Sem viagem agora";
   else if (posicao) estado = INDO[posicao.destination] || "A Jardineira está a caminho";
 
   const mover = (x, y) => {
-    const parado = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const semMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     mapaRef.current.mexeu = true;
-    mapaRef.current.panBy([x * 90, y * 90], { animate: !parado });
+    mapaRef.current.panBy([x * 90, y * 90], { animate: !semMovimento });
   };
-  const agora = agoraNoCampus();
-  const primeiro = proximoHorario(agora, ocorrencias);
   const ehPrimeiro = (h, dia) => primeiro?.dia === dia && primeiro.inicio === h.inicio && primeiro.destino === h.destino;
   const dia = primeiro?.dia || agora.dia;
   const situacao = (h) => {
@@ -137,9 +149,9 @@ export const Rastreio = () => {
       <div className="cheia">
         <section className="placa" aria-label="Onde está e quando sai">
           <h1><span role="status">{estado}</span></h1>
-          <Linha posicao={posicao} />
+          <Linha posicao={parado ? null : posicao} />
           {posicao?.simulated && !falhou && (
-            <p>Posição simulada, em linha direta. Não é um veículo real.</p>
+            <p>{parado ? "O ônibus aparece no mapa durante as viagens." : "Posição simulada, em linha direta. Não é um veículo real."}</p>
           )}
           <h2>Próximas viagens</h2>
           <dl id="saidas">
