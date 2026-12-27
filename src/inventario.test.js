@@ -520,7 +520,7 @@ describe("menu, perfis e estados", () => {
     um.unmount();
     servidor({ "/home/auth": falha(401) });
     abrir("/viagens");
-    expect(await screen.findByRole("alert")).toHaveTextContent("O servidor não respondeu. Recarregue a página para tentar de novo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("O servidor não respondeu.");
   });
   test("sessão encerrada em qualquer tela volta à entrada", async () => {
     servidor({ "/api/notifications/unread-count": falha(401) });
@@ -543,5 +543,110 @@ describe("menu, perfis e estados", () => {
     document.cookie = "XSRF-TOKEN=abc%20123";
     await act(async () => { await api.put("/api/notifications/1/read"); });
     expect(pedidos[0].headers.get("X-XSRF-TOKEN")).toBe("abc 123");
+  });
+});
+
+describe("tentar de novo", () => {
+  const VIAGEM = [{ id: 1, date: "2026-12-21T12:00:00Z", driver: "Ana", vehicle: "J1", numberOfTrips: 2, distanceTraveled: 4 }];
+  const VAZIO = { content: [], totalPages: 0 };
+  // Falha enquanto `ligado` é falso. Conta os pedidos.
+  const instavel = (caminho, resposta) => {
+    const estado = { ligado: false, pedidos: 0 };
+    servidor({ [caminho]: () => { estado.pedidos += 1; return estado.ligado ? resposta : falha(500)(); } });
+    return estado;
+  };
+  const repetir = async (estado) => {
+    // Primeiro falha outra vez: o aviso volta, e o botão continua.
+    const antes = estado.pedidos;
+    const texto = screen.getByRole("alert").textContent;
+    botao("Tentar de novo").focus();
+    fireEvent.click(botao("Tentar de novo"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Tentando de novo…");
+    fireEvent.click(botao("Tentar de novo"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(texto));
+    expect(estado.pedidos).toBe(antes + 1);
+    expect(botao("Tentar de novo")).toHaveFocus();
+    // Agora dá certo: o aviso some, e o foco não se perde.
+    estado.ligado = true;
+    fireEvent.click(botao("Tentar de novo"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect(document.body).not.toHaveFocus());
+  };
+  test("servidor sem resposta ao abrir", async () => {
+    const estado = instavel("/home/auth", ADMIN);
+    abrir("/viagens");
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(estado);
+    expect(await screen.findByRole("heading", { name: "Horários" })).toBeInTheDocument();
+  });
+  test("avisos", async () => {
+    const estado = { ligado: false, pedidos: 0 };
+    servidor({ "/api/notifications/unread-count": () => 0, "/api/notifications": () => { estado.pedidos += 1; return estado.ligado ? VAZIO : falha(500)(); } });
+    abrir("/notificacoes");
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(estado);
+    expect(screen.getByText("Nenhum aviso ainda.")).toBeInTheDocument();
+  });
+  test("marcar como lido", async () => {
+    const estado = instavel("/api/notifications/1/read", {});
+    abrir("/notificacoes");
+    fireEvent.click((await screen.findAllByRole("button", { name: /Marcar como lido/ }))[0]);
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(estado);
+    expect(screen.getByText("“A Jardineira está chegando” marcado como lido.")).toBeInTheDocument();
+  });
+  test("histórico", async () => {
+    const estado = instavel("/travel", VIAGEM);
+    abrir("/historico-viagens");
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(estado);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+  test("relatório e PDF", async () => {
+    const estado = instavel("/travel", VIAGEM);
+    abrir("/relatorio-criar");
+    fireEvent.click(await screen.findByRole("button", { name: "Buscar viagens" }));
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(estado);
+    const pdf = { ligado: false, pedidos: 0 };
+    pdfMake.createPdf.mockImplementation(() => { pdf.pedidos += 1; if (!pdf.ligado) throw new Error("pdf"); return { download: () => {} }; });
+    fireEvent.click(botao("Baixar PDF"));
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(pdf);
+  });
+  test("veículo: usa os dados da tela e não envia formulário incompleto", async () => {
+    const estado = instavel("/vehicle", {});
+    abrir("/registrar-veiculo");
+    await screen.findByLabelText("Nome");
+    mudar("Nome", "J2"); mudar(/Tipo/, "Ônibus"); mudar("Placa", "ABC1D23"); mudar(/Lugares/, "35");
+    fireEvent.click(botao("Registrar veículo"));
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    mudar("Placa", "");
+    fireEvent.click(botao("Tentar de novo"));
+    expect(estado.pedidos).toBe(1);
+    mudar("Placa", "XYZ9Z99");
+    await repetir(estado);
+    expect(screen.getByText("J2 foi registrado.")).toBeInTheDocument();
+    expect(JSON.parse(pedidos[pedidos.length - 1].data).plate).toBe("XYZ9Z99");
+  });
+  test("cadastros: buscar e dar acesso; pessoa não encontrada não tem o botão", async () => {
+    const busca = instavel("/api/check-register", { username: "rita@exemplo.test" });
+    abrir("/gerenciar-cadastro");
+    await screen.findByLabelText("E-mail");
+    mudar("E-mail", "rita@exemplo.test");
+    fireEvent.click(botao("Buscar cadastro"));
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(busca);
+    const acesso = instavel("/user", {});
+    mudar("Dar acesso de", "DRIVER");
+    fireEvent.click(botao("Dar acesso"));
+    await screen.findByRole("button", { name: "Tentar de novo" });
+    await repetir(acesso);
+    expect(screen.getByText(/agora também tem acesso de Motorista/)).toBeInTheDocument();
+    servidor();
+    mudar("E-mail", "ninguem@exemplo.test");
+    fireEvent.click(botao("Buscar cadastro"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nenhum cadastro");
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
   });
 });

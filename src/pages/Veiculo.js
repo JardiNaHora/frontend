@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Erro } from "../components/Erro";
 import api from "../services/api";
 
 const VAZIO = { name: "", type: "", plate: "", passengers: "" };
@@ -6,28 +7,32 @@ const VAZIO = { name: "", type: "", plate: "", passengers: "" };
 export const Veiculo = () => {
   const [dados, setDados] = useState(VAZIO);
   const [feito, setFeito] = useState("");
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState(false);
   const campo = (nome) => ({ id: nome, value: dados[nome], required: true, onChange: (e) => setDados({ ...dados, [nome]: e.target.value }) });
 
-  const enviar = async (evento) => {
-    evento.preventDefault();
-    setFeito("");
-    setErro("");
+  const registrar = async () => {
     try {
       await api.post("/vehicle", { ...dados, passengers: Number(dados.passengers) });
       setFeito(`${dados.name} foi registrado.`);
       setDados(VAZIO);
+      setErro(false);
     } catch {
-      setErro("Não foi possível registrar o veículo. Os dados continuam aqui; tente de novo.");
+      setErro(true);
     }
+  };
+  const enviar = (evento) => {
+    evento.preventDefault();
+    setFeito("");
+    setErro(false);
+    registrar();
   };
 
   return (
     <>
       <h1>Registrar veículo</h1>
       <p role="status" className={feito ? "certo" : "oculto"}>{feito}</p>
-      {erro && <p role="alert" className="erro">{erro}</p>}
-      <form onSubmit={enviar} className="cartao">
+      {erro && <Erro texto="Não foi possível registrar o veículo. Os dados continuam aqui; tente de novo." repetir={registrar} formulario="veiculo" />}
+      <form id="veiculo" onSubmit={enviar} className="cartao">
         <div className="campos">
           <div className="campo"><label htmlFor="name">Nome</label><input type="text" {...campo("name")} /></div>
           <div className="campo"><label htmlFor="type">Tipo, como ônibus ou micro-ônibus</label><input type="text" {...campo("type")} /></div>

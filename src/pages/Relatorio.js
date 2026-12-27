@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
+import { Erro } from "../components/Erro";
 import { Viagens } from "../components/Viagens";
 import { agoraNoCampus, somarDias } from "../services/horarios";
 import { baixarRelatorio } from "../services/pdf";
@@ -12,31 +13,42 @@ export const Relatorio = () => {
   const [ate, setAte] = useState(hoje);
   const [observacao, setObservacao] = useState("");
   const [resultado, setResultado] = useState(null);
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState(null);
 
-  const buscar = async (evento) => {
-    evento.preventDefault();
+  const buscar = async () => {
     try {
-      setErro("");
       setResultado({ de, ate, viagens: await buscarViagens(de, ate) });
+      setErro(null);
     } catch {
-      setErro("Não foi possível buscar as viagens. Tente de novo.");
+      setErro("busca");
     }
   };
-  const baixar = () =>
-    baixarRelatorio({ ...resultado, autor, observacao }).catch(() => setErro("Não foi possível gerar o PDF. Tente de novo."));
+  const enviar = (evento) => {
+    evento.preventDefault();
+    setErro(null);
+    buscar();
+  };
+  const baixar = async () => {
+    try {
+      await baixarRelatorio({ ...resultado, autor, observacao });
+      setErro(null);
+    } catch {
+      setErro("pdf");
+    }
+  };
 
   return (
     <>
       <h1>Relatório de viagens</h1>
-      <form onSubmit={buscar}>
+      <form id="busca" onSubmit={enviar}>
         <div className="campos">
           <div className="campo"><label htmlFor="de">De</label><input id="de" type="date" required max={ate} value={de} onChange={(e) => setDe(e.target.value)} /></div>
           <div className="campo"><label htmlFor="ate">Até</label><input id="ate" type="date" required min={de} value={ate} onChange={(e) => setAte(e.target.value)} /></div>
         </div>
         <button className="principal">Buscar viagens</button>
       </form>
-      {erro && <p role="alert" className="erro">{erro}</p>}
+      {erro === "busca" && <Erro texto="Não foi possível buscar as viagens. Tente de novo." repetir={buscar} formulario="busca" />}
+      {erro === "pdf" && <Erro texto="Não foi possível gerar o PDF. Tente de novo." repetir={baixar} />}
       {resultado && (
         <Viagens viagens={resultado.viagens}>
           <div className="baixar">

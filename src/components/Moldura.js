@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import MaisIcon from "@mui/icons-material/MoreHoriz";
@@ -7,6 +7,7 @@ import api from "../services/api";
 import { fetchUnreadCount } from "../services/notifications";
 import { simularHorario, useHorarioSimulado } from "../services/relogio";
 import { contouAvisos, entrou, falhou, saiu } from "../store";
+import { Erro } from "./Erro";
 import { ADMINISTRACAO, endereco, OUTRAS, PRINCIPAIS } from "./telas";
 
 const Item = ({ para, nome, Icone, naoLidas }) => (
@@ -34,18 +35,18 @@ export const Moldura = ({ publica, demonstracao, children }) => {
   const simuladoAntes = useRef(simulado);
   const anterior = useRef(pathname);
 
-  useEffect(() => {
-    if (publica) return undefined;
-    api
+  const abrir = useCallback(
+    () => api
       .get("/home/auth")
       .then(({ data }) => {
         if (!data.isAuthenticated) return dispatch(saiu());
         const papeis = (data.roles || []).map((papel) => papel.authority);
         return dispatch(entrou({ nome: data.username || "", admin: papeis.includes("ADMIN") }));
       })
-      .catch(() => dispatch(falhou()));
-    return undefined;
-  }, [dispatch, publica]);
+      .catch(() => dispatch(falhou())),
+    [dispatch]
+  );
+  useEffect(() => { if (!publica) abrir(); }, [abrir, publica]);
 
   useEffect(() => {
     const encerrar = () => dispatch(saiu());
@@ -93,7 +94,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
     if (publica) return children;
     if (estado === "carregando") return <p role="status">Abrindo…</p>;
     if (estado === "erro")
-      return <p className="erro" role="alert">O servidor não respondeu. Recarregue a página para tentar de novo.</p>;
+      return <Erro texto="O servidor não respondeu." repetir={abrir} />;
     if (ehAdministracao(pathname) && !admin)
       return <p className="erro" role="alert">Só a administração abre esta tela.</p>;
     return <Outlet key={simulado ? "simulado" : "agora"} />;

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
+import { Erro } from "../components/Erro";
 import { dataCompleta } from "../services/datas";
 import { agoraNoCampus } from "../services/horarios";
 import { fetchNotifications, fetchUnreadCount, markNotificationAsRead } from "../services/notifications";
@@ -9,7 +10,7 @@ export const Avisos = () => {
   const dispatch = useDispatch();
   const [pagina, setPagina] = useState(0);
   const [dados, setDados] = useState(null);
-  const [erro, setErro] = useState("");
+  const [erro, setErro] = useState(null);
   const [feito, setFeito] = useState("");
   const titulo = useRef(null);
   const moverFoco = useRef(false);
@@ -18,10 +19,10 @@ export const Avisos = () => {
     try {
       const [lista, total] = await Promise.all([fetchNotifications({ page: pagina }), fetchUnreadCount()]);
       setDados(lista);
-      setErro("");
+      setErro(null);
       dispatch(contouAvisos(Number(total) || 0));
     } catch {
-      setErro("Não foi possível carregar os avisos. Recarregue a página para tentar de novo.");
+      setErro({ texto: "Não foi possível carregar os avisos.", repetir: carregar });
     }
   }, [dispatch, pagina]);
 
@@ -41,7 +42,7 @@ export const Avisos = () => {
       setFeito(`“${aviso.title}” marcado como lido.`);
       await carregar();
     } catch {
-      setErro("Não foi possível marcar como lido. Tente de novo.");
+      setErro({ texto: "Não foi possível marcar como lido. Tente de novo.", repetir: () => marcar(aviso) });
     }
   };
 
@@ -50,7 +51,7 @@ export const Avisos = () => {
     <>
       <h1 ref={titulo} tabIndex={-1}>Avisos</h1>
       <p role="status" className={feito ? "certo" : "oculto"}>{feito}</p>
-      {erro && <p role="alert" className="erro">{erro}</p>}
+      {erro && <Erro {...erro} />}
       {!dados && !erro && <p>Carregando…</p>}
       {dados && !lista.length && <p>Nenhum aviso ainda.</p>}
       <ul className="avisos">
