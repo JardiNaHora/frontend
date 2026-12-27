@@ -31,8 +31,10 @@ A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a
 ## Organização
 
 - `src/pages`: uma tela por arquivo. `src/components/Moldura.js`: menu, sessão e foco ao trocar de tela.
+- `src/components/Folha.js`: painel com as viagens do dia. No celular, sobe sobre o mapa; no computador, fica ao lado.
 - `src/estilo.css`: todas as cores e medidas, nos temas claro e escuro.
 - `src/services/ficticio.js`: respostas da demonstração.
+- `src/inventario.test.js`: um teste para cada função das telas. Os testes sempre começam em uma terça-feira, por `src/setupTests.js`.
 
 ## Demonstração sem servidor
 
