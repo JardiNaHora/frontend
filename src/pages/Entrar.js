@@ -1,5 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Linha } from "../components/Linha";
 import { endereco } from "../components/telas";
 
 // O envio é um formulário comum: a API cria a sessão e devolve a pessoa ao painel.
@@ -7,7 +8,7 @@ export const Entrar = () => {
   const recusou = new URLSearchParams(useLocation().search).has("error");
   return (
   <main className="entrada">
-    <div className="letreiro"><p className="marca">JardiNaHora</p><p>Veja onde está a Jardineira entre o IFCE Maracanaú e o metrô.</p></div>
+    <div className="letreiro"><p className="marca">JardiNaHora</p><p>Veja onde está a Jardineira entre o IFCE Maracanaú e o metrô.</p><Linha posicao={{ lat: -3.869545, lng: -38.61568 }} /></div>
     <div className="acesso">
       <h1>Entrar</h1>
       {recusou && <p role="alert" className="erro">E-mail ou senha não conferem. Tente de novo.</p>}

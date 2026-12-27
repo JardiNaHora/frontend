@@ -27,7 +27,7 @@ export const Veiculo = () => {
       <h1>Registrar veículo</h1>
       <p role="status" className={feito ? "certo" : "oculto"}>{feito}</p>
       {erro && <p role="alert" className="erro">{erro}</p>}
-      <form onSubmit={enviar}>
+      <form onSubmit={enviar} className="cartao">
         <div className="campos">
           <div className="campo"><label htmlFor="name">Nome</label><input type="text" {...campo("name")} /></div>
           <div className="campo"><label htmlFor="type">Tipo, como ônibus ou micro-ônibus</label><input type="text" {...campo("type")} /></div>

@@ -37,12 +37,13 @@ export const Relatorio = () => {
         <button className="principal">Buscar viagens</button>
       </form>
       {erro && <p role="alert" className="erro">{erro}</p>}
-      {resultado && <Viagens viagens={resultado.viagens} />}
-      {resultado?.viagens.length > 0 && (
-        <div className="baixar">
-          <div className="campo"><label htmlFor="obs">Observação no PDF (opcional)</label><textarea id="obs" rows="3" value={observacao} onChange={(e) => setObservacao(e.target.value)} /></div>
-          <button type="button" className="principal" onClick={baixar}>Baixar PDF</button>
-        </div>
+      {resultado && (
+        <Viagens viagens={resultado.viagens}>
+          <div className="baixar">
+            <div className="campo"><label htmlFor="obs">Observação no PDF (opcional)</label><textarea id="obs" rows="3" value={observacao} onChange={(e) => setObservacao(e.target.value)} /></div>
+            <button type="button" className="principal" onClick={baixar}>Baixar PDF</button>
+          </div>
+        </Viagens>
       )}
     </>
   );

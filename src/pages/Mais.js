@@ -6,7 +6,7 @@ import { ADMINISTRACAO, endereco, OUTRAS } from "../components/telas";
 const Lista = ({ telas }) => (
   <ul className="lista">
     {telas.map(({ para, nome, Icone }) => (
-      <li key={para}><Link to={para}><Icone aria-hidden="true" />{nome}</Link></li>
+      <li key={para}><Link to={para}><Icone aria-hidden="true" /><span>{nome}</span></Link></li>
     ))}
   </ul>
 );
