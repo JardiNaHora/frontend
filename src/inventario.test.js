@@ -40,6 +40,11 @@ const abrir = (caminho, props = {}) =>
   render(<Provider store={criarStore()}><MemoryRouter initialEntries={[caminho]}><App {...props} /></MemoryRouter></Provider>);
 const mudar = (rotulo, value) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
 const botao = (name) => screen.getByRole("button", { name });
+const sairDaAba = () => {
+  const aba = jest.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  aba.mockRestore();
+};
 const viagemPara = (nome) => screen.getAllByText(nome).find((e) => e.tagName === "DT").parentElement;
 
 beforeEach(() => { window.scrollTo = () => {}; servidor(); pdfMake.createPdf.mockReset(); });
@@ -277,6 +282,10 @@ describe("avisos", () => {
     fireEvent.click(botao(/Marcar como lido.*A Jardineira está chegando/));
     expect(await screen.findByText("“A Jardineira está chegando” marcado como lido.")).toHaveAttribute("role", "status");
     fireEvent.click(await screen.findByRole("button", { name: /Marcar como lido/ }));
+    // O botão vira "Desfazer" no mesmo lugar. Quando ele some, o foco vai para o título.
+    const desfazer = botao(/Desfazer.*A Jardineira saiu do campus/);
+    expect(desfazer).toHaveFocus();
+    sairDaAba();
     await waitFor(() => expect(screen.getByRole("heading", { name: "Avisos" })).toHaveFocus());
   });
   test("páginas", async () => {
@@ -307,6 +316,7 @@ describe("avisos", () => {
     servidor({ "/api/notifications/1/read": falha() });
     abrir("/notificacoes");
     fireEvent.click((await screen.findAllByRole("button", { name: /Marcar como lido/ }))[0]);
+    sairDaAba();
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível marcar como lido. Tente de novo.");
     expect(screen.getAllByText("Novo")).toHaveLength(2);
   });
@@ -591,9 +601,10 @@ describe("tentar de novo", () => {
     const estado = instavel("/api/notifications/1/read", {});
     abrir("/notificacoes");
     fireEvent.click((await screen.findAllByRole("button", { name: /Marcar como lido/ }))[0]);
+    sairDaAba();
     await screen.findByRole("button", { name: "Tentar de novo" });
     await repetir(estado);
-    expect(screen.getByText("“A Jardineira está chegando” marcado como lido.")).toBeInTheDocument();
+    expect(screen.getAllByText("Novo")).toHaveLength(1);
   });
   test("histórico", async () => {
     const estado = instavel("/travel", VIAGEM);
@@ -648,5 +659,99 @@ describe("tentar de novo", () => {
     fireEvent.click(botao("Buscar cadastro"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Nenhum cadastro");
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+});
+
+describe("desfazer", () => {
+  const gravados = () => pedidos.filter((p) => p.method === "put").map((p) => p.url);
+  const marcar = async (nome) => fireEvent.click(await screen.findByRole("button", { name: new RegExp(`Marcar como lido.*${nome}`) }));
+  const naoLidos = () => screen.getAllByRole("link", { name: /Avisos/ })[0].textContent;
+
+  test("aviso volta a ser novo, e nada vai para a API", async () => {
+    const { unmount } = abrir("/notificacoes");
+    await waitFor(() => expect(naoLidos()).toMatch(/2/));
+    await marcar("A Jardineira está chegando");
+    expect(screen.getAllByText("Novo")).toHaveLength(1);
+    expect(naoLidos()).toMatch(/1/);
+    fireEvent.click(botao(/Desfazer/));
+    expect(screen.getByText("“A Jardineira está chegando” voltou a ser novo.")).toHaveAttribute("role", "status");
+    expect(screen.getAllByText("Novo")).toHaveLength(2);
+    expect(naoLidos()).toMatch(/2/);
+    expect(botao(/Marcar como lido.*está chegando/)).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /Desfazer/ })).toBeNull();
+    sairDaAba();
+    unmount();
+    expect(gravados()).toEqual([]);
+  });
+  test("marcar outro envia o anterior e só desfaz o último", async () => {
+    abrir("/notificacoes");
+    await marcar("A Jardineira está chegando");
+    expect(gravados()).toEqual([]);
+    await marcar("A Jardineira saiu do campus");
+    await waitFor(() => expect(gravados()).toEqual(["/api/notifications/1/read"]));
+    fireEvent.click(botao(/Desfazer/));
+    expect(screen.getAllByText("Novo")).toHaveLength(1);
+    await waitFor(() => expect(naoLidos()).toMatch(/1/));
+    expect(gravados()).toHaveLength(1);
+  });
+  test("sair da aba envia uma vez, e o botão some", async () => {
+    abrir("/notificacoes");
+    await marcar("A Jardineira está chegando");
+    sairDaAba();
+    sairDaAba();
+    await waitFor(() => expect(gravados()).toEqual(["/api/notifications/1/read"]));
+    expect(screen.queryByRole("button", { name: /Desfazer/ })).toBeNull();
+    expect(screen.getByText("“A Jardineira está chegando” marcado como lido.")).toBeInTheDocument();
+    await waitFor(() => expect(naoLidos()).toMatch(/1/));
+  });
+  test("mudar de tela envia, e o número continua certo", async () => {
+    abrir("/notificacoes");
+    await marcar("A Jardineira está chegando");
+    fireEvent.click(screen.getAllByRole("link", { name: "Horários" })[0]);
+    expect(await screen.findByRole("heading", { name: "Horários" })).toBeInTheDocument();
+    await waitFor(() => expect(gravados()).toEqual(["/api/notifications/1/read"]));
+    await waitFor(() => expect(naoLidos()).toMatch(/1/));
+  });
+  test("mudar de página envia; se falha, avisa na página nova", async () => {
+    servidor({
+      "/api/notifications/unread-count": () => 2,
+      "/api/notifications/0/read": falha(500),
+      "/api/notifications": ({ params }) => ({ totalPages: 2, content: [{ id: params.page, title: `Aviso ${params.page}`, message: "", read: false }] }),
+    });
+    abrir("/notificacoes");
+    await marcar("Aviso 0");
+    fireEvent.click(botao("Mais antigos"));
+    expect(await screen.findByText("Aviso 1", { selector: "h2" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível marcar como lido. Tente de novo.");
+    expect(gravados()).toEqual(["/api/notifications/0/read"]);
+  });
+
+  const registrar = async (motivo) => {
+    await screen.findByLabelText("Do dia");
+    mudar("Das", "11:00"); mudar("Às", "12:30"); mudar("Motivo", motivo);
+    fireEvent.click(botao("Registrar ocorrência"));
+  };
+  test("ocorrência: os horários voltam, e os dados voltam ao formulário", async () => {
+    abrir("/ocorrencia");
+    await registrar("Feriado");
+    expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+    fireEvent.click(botao("Desfazer"));
+    expect(screen.getByText("Ocorrência desfeita.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Feriado");
+    expect(screen.getByLabelText("Das")).toHaveValue("11:00");
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    mudar("Das", "");
+    expect(screen.queryByText("Cancelado")).toBeNull();
+  });
+  test("ocorrência: desfaz só a última e não apaga o que já foi digitado", async () => {
+    abrir("/ocorrencia");
+    await registrar("Primeira");
+    await registrar("Segunda");
+    mudar("Motivo", "Terceira");
+    fireEvent.click(botao("Desfazer"));
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Terceira");
+    expect(screen.getAllByText("Cancelado").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
   });
 });

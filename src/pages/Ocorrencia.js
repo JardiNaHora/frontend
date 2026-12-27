@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { ListaDoDia } from "../components/ListaDoDia";
 import { dataPorExtenso } from "../services/datas";
 import { agoraNoCampus, DESTINOS, diaDaSemana, diasUteis, horariosDoDia, problemaDaOcorrencia, somarDias } from "../services/horarios";
-import { registrou } from "../store";
+import { desfez, registrou } from "../store";
 
 export const Ocorrencia = () => {
   const dispatch = useDispatch();
@@ -12,7 +12,10 @@ export const Ocorrencia = () => {
   const vazia = { tipo: "REMOVER", de: hoje, ate: hoje, inicio: "", fim: "", destino: "METRO", viagens: 1, motivo: "" };
   const [dados, setDados] = useState(vazia);
   const [erro, setErro] = useState(null);
-  const [feito, setFeito] = useState(false);
+  // Guarda o que foi registrado, para "Desfazer" devolver ao formulário.
+  const [feito, setFeito] = useState(null);
+  const [desfeita, setDesfeita] = useState(false);
+  const titulo = useRef(null);
   const campo = (nome) => ({ id: nome, value: dados[nome], required: true, "aria-invalid": erro?.campo === nome, "aria-describedby": erro?.campo === nome ? "erro" : undefined, onChange: (e) => setDados({ ...dados, [nome]: e.target.value }) });
 
   // Prévia: o primeiro dia útil do período, com as mesmas regras que valem depois de registrar.
@@ -25,7 +28,8 @@ export const Ocorrencia = () => {
 
   const enviar = (evento) => {
     evento.preventDefault();
-    setFeito(false);
+    setFeito(null);
+    setDesfeita(false);
     const problema = problemaDaOcorrencia(dados);
     setErro(problema);
     if (problema) {
@@ -33,17 +37,30 @@ export const Ocorrencia = () => {
       return;
     }
     dispatch(registrou({ ...dados, viagens: Number(dados.viagens) }));
-    setFeito(true);
+    setFeito(dados);
     setDados(vazia);
+    titulo.current.focus();
+  };
+  const desfazer = () => {
+    dispatch(desfez());
+    // Se a pessoa já começou outra ocorrência, o que ela digitou fica.
+    if (Object.keys(vazia).every((nome) => dados[nome] === vazia[nome])) setDados(feito);
+    setFeito(null);
+    setErro(null);
+    setDesfeita(true);
+    titulo.current.focus();
   };
 
   return (
     <>
-      <h1>Registrar ocorrência</h1>
+      <h1 ref={titulo} tabIndex={-1}>Registrar ocorrência</h1>
       <p>Mude os horários de alguns dias, como em feriado, manutenção ou evento.</p>
       <div className="dupla">
       <div>
-      <p role="status" className={feito ? "certo" : "oculto"}>{feito && <>Ocorrência registrada. <Link to="/viagens">Ver os horários</Link></>}</p>
+      <p role="status" className={feito || desfeita ? "certo" : "oculto"}>
+        {feito && <>Ocorrência registrada. <Link to="/viagens">Ver os horários</Link> <button type="button" onClick={desfazer}>Desfazer</button></>}
+        {desfeita && "Ocorrência desfeita."}
+      </p>
       <form onSubmit={enviar}>
         <fieldset className="opcoes juntas">
           <legend>O que muda?</legend>

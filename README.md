@@ -20,7 +20,7 @@ npm test -- --watchAll=false
 | --- | --- | --- |
 | Rastreio (`/home`; sem login em `/demonstracao`) | Todos | API, `GET /position` |
 | Horários | Todos | Quadro de 2023, em `src/services/horarios.js` |
-| Avisos | Todos | API, `/api/notifications` |
+| Avisos | Todos | API, `/api/notifications`. "Marcar como lido" só é enviado quando a pessoa segue em frente, para dar tempo de desfazer |
 | Histórico de viagens | Todos | API, `/travel/byDateRange` |
 | Relatório, com PDF | Administração | API, `/travel/byDateRange` |
 | Ocorrência | Administração | Só na memória da página: a API ainda não guarda |
