@@ -115,6 +115,38 @@ describe("rastreio", () => {
     expect(await screen.findByText(/Indo para/, {}, { timeout: 3500 })).toBeInTheDocument();
     expect(container.querySelectorAll(".onibus")).toHaveLength(1);
   });
+  test("a demonstração mostra o ônibus em um horário simulado e volta", async () => {
+    irPara(SABADO);
+    const { container } = abrir("/home", { demonstracao: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Ver em funcionamento" }));
+    expect(await screen.findByText(/Indo para/)).toBeInTheDocument();
+    expect(screen.getByText("Horário simulado: terça, 11:50.")).toBeInTheDocument();
+    expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora/);
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
+    expect(screen.getByRole("main")).toHaveFocus();
+    fireEvent.click(screen.getByRole("link", { name: "Horários" }));
+    expect(screen.getByText("Agora")).toBeInTheDocument();
+    expect(screen.getByText(/terça-feira, 29.*hoje/i)).toBeInTheDocument();
+    fireEvent.click(botao("Voltar para agora"));
+    expect(screen.queryByText(/Horário simulado/)).toBeNull();
+    expect(screen.queryByText("Agora")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Rastreio" }));
+    expect(await screen.findByText("Sem viagem agora")).toBeInTheDocument();
+  });
+  test("o horário simulado não passa do fim da viagem", async () => {
+    irPara(SABADO);
+    abrir("/home", { demonstracao: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Ver em funcionamento" }));
+    irPara("2026-12-26T10:45:00-03:00");
+    await act(async () => { await new Promise((r) => setTimeout(r, 2300)); });
+    expect(screen.getByText(/Indo para/)).toBeInTheDocument();
+    fireEvent.click(botao("Voltar para agora"));
+  });
+  test("fora da demonstração, não há horário simulado", async () => {
+    abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    expect(screen.queryByRole("button", { name: "Ver em funcionamento" })).toBeNull();
+  });
   test("uma posição real aparece mesmo fora do horário", async () => {
     servidor({ "/position": () => ({ lat: -3.87, lng: -38.615, destination: "METRO", simulated: false }) });
     const { container } = abrir("/home");

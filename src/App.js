@@ -18,7 +18,7 @@ export default function App({ demonstracao }) {
       {!demonstracao && <Route path="/login" element={<Entrar />} />}
       {!demonstracao && <Route path="/demonstracao" element={<Moldura publica><Rastreio /></Moldura>} />}
       <Route element={<Moldura demonstracao={demonstracao} />}>
-        <Route path="/home" element={<Rastreio />} />
+        <Route path="/home" element={<Rastreio demonstracao={demonstracao} />} />
         <Route path="/viagens" element={<Horarios />} />
         <Route path="/notificacoes" element={<Avisos />} />
         <Route path="/historico-viagens" element={<Historico />} />

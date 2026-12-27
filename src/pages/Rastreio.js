@@ -8,6 +8,7 @@ import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
 import { agoraNoCampus, DESTINOS, horariosDoDia, proximoHorario } from "../services/horarios";
 import { CAMPUS, METRO } from "../services/mapa";
+import { simularHorario, useHorarioSimulado } from "../services/relogio";
 
 const INTERVALO = 2000;
 const PARADAS = [
@@ -30,7 +31,7 @@ const SETAS = [["cima", 0, -1, "↑"], ["a esquerda", -1, 0, "←"], ["a direita
 
 const buscarPosicao = () => api.get("/position").then(({ data }) => data);
 
-export const Rastreio = () => {
+export const Rastreio = ({ demonstracao }) => {
   const caixa = useRef(null);
   const ocorrencias = useSelector((state) => state.ocorrencias);
   const [posicao, setPosicao] = useState(null);
@@ -39,6 +40,7 @@ export const Rastreio = () => {
   const [coberto, setCoberto] = useState(false);
   const mapaRef = useRef(null);
   const onibusRef = useRef(null);
+  const simulado = useHorarioSimulado();
 
   useEffect(() => {
     const mapa = L.map(caixa.current, { scrollWheelZoom: false, zoomControl: false, zoomSnap: 0.5 });
@@ -152,6 +154,9 @@ export const Rastreio = () => {
           <Linha posicao={parado ? null : posicao} />
           {posicao?.simulated && !falhou && (
             <p>{parado ? "O ônibus aparece no mapa durante as viagens." : "Posição simulada, em linha direta. Não é um veículo real."}</p>
+          )}
+          {demonstracao && parado && !simulado && (
+            <button type="button" className="ver" onClick={() => simularHorario(true)}>Ver em funcionamento</button>
           )}
           <h2>Próximas viagens</h2>
           <dl id="saidas">
