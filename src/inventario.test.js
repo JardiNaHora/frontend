@@ -58,6 +58,7 @@ describe("entrada", () => {
     expect(screen.getByText(/Primeira vez\?/)).toBeInTheDocument();
   });
   test("sem entrar, dá para ver o rastreio e voltar à entrada", async () => {
+    irPara("2026-12-22T11:50:00-03:00");
     abrir("/login");
     fireEvent.click(await screen.findByRole("link", { name: "Ver o mapa sem entrar" }));
     expect(await screen.findByText("Próximas viagens")).toBeInTheDocument();
@@ -70,7 +71,9 @@ describe("entrada", () => {
 });
 
 describe("rastreio", () => {
+  const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
   test.each([["METRO", "Indo para o metrô"], ["CAMPUS", "Indo para o campus"], ["OUTRO", "A Jardineira está a caminho"]])("sentido %s", async (destination, texto) => {
+    irPara(EM_VIAGEM);
     servidor({ "/position": () => ({ lat: -3.87, lng: -38.615, destination, simulated: true }) });
     const { container } = abrir("/home");
     expect(await screen.findByText(texto)).toBeInTheDocument();
@@ -89,7 +92,78 @@ describe("rastreio", () => {
     expect(screen.getByText(/recebe o seu endereço IP/)).toBeInTheDocument();
     expect(screen.getByText("Horários do projeto, de 2023. Confira os atuais com o campus.")).toBeInTheDocument();
   });
+  test.each([
+    ["entre duas viagens", TERCA],
+    ["um minuto antes", "2026-12-22T11:44:00-03:00"],
+    ["quando a viagem termina", "2026-12-22T12:20:00-03:00"],
+    ["no fim de semana", SABADO],
+  ])("%s, o ônibus simulado não aparece", async (_, quando) => {
+    irPara(quando);
+    const { container } = abrir("/home");
+    expect(await screen.findByText("Sem viagem agora")).toBeInTheDocument();
+    expect(container.querySelector(".onibus")).toBeNull();
+    expect(screen.queryByText(/Indo para|Posição simulada/)).toBeNull();
+  });
+  test("o ônibus some quando a viagem termina e volta na seguinte", async () => {
+    irPara(EM_VIAGEM);
+    const { container } = abrir("/home");
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
+    irPara("2026-12-22T12:21:00-03:00");
+    expect(await screen.findByText("Sem viagem agora", {}, { timeout: 3500 })).toBeInTheDocument();
+    expect(container.querySelector(".onibus")).toBeNull();
+    irPara("2026-12-22T13:00:00-03:00");
+    expect(await screen.findByText(/Indo para/, {}, { timeout: 3500 })).toBeInTheDocument();
+    expect(container.querySelectorAll(".onibus")).toHaveLength(1);
+  });
+  test("a demonstração mostra o ônibus em um horário simulado e volta", async () => {
+    irPara(SABADO);
+    const { container } = abrir("/home", { demonstracao: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Ver em funcionamento" }));
+    expect(await screen.findByText(/Indo para/)).toBeInTheDocument();
+    expect(screen.getByText("Horário simulado: terça, 11:50.")).toBeInTheDocument();
+    expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora/);
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
+    expect(screen.getByRole("main")).toHaveFocus();
+    fireEvent.click(screen.getByRole("link", { name: "Horários" }));
+    expect(screen.getByText("Agora")).toBeInTheDocument();
+    expect(screen.getByText(/terça-feira, 29.*hoje/i)).toBeInTheDocument();
+    fireEvent.click(botao("Voltar para agora"));
+    expect(screen.queryByText(/Horário simulado/)).toBeNull();
+    expect(screen.queryByText("Agora")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Rastreio" }));
+    expect(await screen.findByText("Sem viagem agora")).toBeInTheDocument();
+  });
+  test("o horário simulado não passa do fim da viagem", async () => {
+    irPara(SABADO);
+    abrir("/home", { demonstracao: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Ver em funcionamento" }));
+    irPara("2026-12-26T10:45:00-03:00");
+    await act(async () => { await new Promise((r) => setTimeout(r, 2300)); });
+    expect(screen.getByText(/Indo para/)).toBeInTheDocument();
+    fireEvent.click(botao("Voltar para agora"));
+  });
+  test("fora da demonstração, não há horário simulado", async () => {
+    abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    expect(screen.queryByRole("button", { name: "Ver em funcionamento" })).toBeNull();
+  });
+  test("uma posição real aparece mesmo fora do horário", async () => {
+    servidor({ "/position": () => ({ lat: -3.87, lng: -38.615, destination: "METRO", simulated: false }) });
+    const { container } = abrir("/home");
+    expect(await screen.findByText("Indo para o metrô")).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
+  });
+  test("viagem cancelada também esconde o ônibus", async () => {
+    irPara(EM_VIAGEM);
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    mudar("Das", "11:00"); mudar("Às", "12:30"); mudar("Motivo", "Manutenção");
+    fireEvent.click(botao("Registrar ocorrência"));
+    fireEvent.click(screen.getByRole("link", { name: "Rastreio" }));
+    expect(await screen.findByText("Sem viagem agora")).toBeInTheDocument();
+  });
   test("procurando, sem resposta e de volta", async () => {
+    irPara(EM_VIAGEM);
     let ligado = false;
     servidor({ "/position": () => (ligado ? { lat: -3.87, lng: -38.615, destination: "METRO", simulated: true } : falha()()) });
     abrir("/home");

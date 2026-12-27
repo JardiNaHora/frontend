@@ -5,6 +5,7 @@ import MaisIcon from "@mui/icons-material/MoreHoriz";
 import SairIcon from "@mui/icons-material/Logout";
 import api from "../services/api";
 import { fetchUnreadCount } from "../services/notifications";
+import { simularHorario, useHorarioSimulado } from "../services/relogio";
 import { contouAvisos, entrou, falhou, saiu } from "../store";
 import { ADMINISTRACAO, endereco, OUTRAS, PRINCIPAIS } from "./telas";
 
@@ -29,6 +30,8 @@ export const Moldura = ({ publica, demonstracao, children }) => {
   const { estado, admin, naoLidas } = useSelector((state) => state.sessao);
   const { pathname } = useLocation();
   const principal = useRef(null);
+  const simulado = useHorarioSimulado();
+  const simuladoAntes = useRef(simulado);
   const anterior = useRef(pathname);
 
   useEffect(() => {
@@ -72,6 +75,14 @@ export const Moldura = ({ publica, demonstracao, children }) => {
     anterior.current = pathname;
   }, [pathname]);
 
+  // O botão usado some: o foco vai para o conteúdo, já com a outra hora.
+  useEffect(() => {
+    if (simuladoAntes.current === simulado) return;
+    simuladoAntes.current = simulado;
+    principal.current?.focus();
+    window.scrollTo(0, 0);
+  }, [simulado]);
+
   if (!publica && estado === "fora") return <Navigate to="/login" replace />;
 
   const pular = (evento) => {
@@ -85,7 +96,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
       return <p className="erro" role="alert">O servidor não respondeu. Recarregue a página para tentar de novo.</p>;
     if (ehAdministracao(pathname) && !admin)
       return <p className="erro" role="alert">Só a administração abre esta tela.</p>;
-    return <Outlet />;
+    return <Outlet key={simulado ? "simulado" : "agora"} />;
   };
 
   return (
@@ -110,7 +121,13 @@ export const Moldura = ({ publica, demonstracao, children }) => {
         )}
       </header>
       <main id="conteudo" ref={principal} tabIndex={-1}>
-        {demonstracao && (
+        {demonstracao && simulado && (
+          <div className="faixa simulada">
+            <p role="status"><b>Horário simulado: terça, 11:50.</b> Dados fictícios.</p>
+            <button type="button" onClick={() => simularHorario(false)}>Voltar para agora</button>
+          </div>
+        )}
+        {demonstracao && !simulado && (
           <p className="faixa">
             Demonstração com dados fictícios. O que você digitar não sai do navegador.{" "}
             <a href="https://github.com/JardiNaHora">Ver o código</a>

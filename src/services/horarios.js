@@ -1,3 +1,5 @@
+import { horaAtual } from "./relogio";
+
 // Quadro de horários do projeto, de 2023. A API ainda não guarda horários.
 export const QUADRO = [
   ["07:00", "08:00", 4, "CAMPUS"],
@@ -14,7 +16,7 @@ export const QUADRO = [
 export const DESTINOS = { CAMPUS: "Para o campus", METRO: "Para o metrô" };
 
 // O campus fica no Ceará: UTC-3 o ano todo. Datas aqui são textos "AAAA-MM-DD".
-export function agoraNoCampus(agora = new Date()) {
+export function agoraNoCampus(agora = horaAtual()) {
   const texto = new Date(agora.getTime() - 3 * 3600000).toISOString();
   return { dia: texto.slice(0, 10), hora: texto.slice(11, 16) };
 }
