@@ -86,7 +86,10 @@ test("marcar um aviso como lido atualiza o menu", async () => {
   abrir("/notificacoes");
   const menu = await screen.findByRole("navigation");
   await waitFor(() => expect(within(menu).getByText("2")).toBeInTheDocument());
-  fireEvent.click((await screen.findAllByRole("button", { name: /Marcar como lido/ }))[0]);
+  await screen.findAllByRole("button", { name: /Marcar como lido/ });
+  // Espera a tela terminar de se preparar. Um clique no mesmo instante em que o botão aparece perde o foco.
+  await new Promise((pronto) => setTimeout(pronto, 30));
+  fireEvent.click(screen.getAllByRole("button", { name: /Marcar como lido/ })[0]);
   await waitFor(() => expect(within(menu).getByText("1")).toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole("button", { name: /Marcar como lido/ })).toHaveFocus());
 });
