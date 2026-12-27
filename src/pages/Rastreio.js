@@ -16,10 +16,7 @@ const PARADAS = [
   { nome: "Estação Virgílio Távora", em: METRO, lado: "top", recuo: [44, -12] },
 ];
 const ONIBUS = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 18h38q6 0 7 6l3 13v9H8z" fill="#ffd23f"/><path d="M13 23h9v10h-9zm13 0h9v10h-9zm13 0h7l3 10H39z" fill="#0b5128"/><circle cx="20" cy="46" r="6" fill="#fff"/><circle cx="45" cy="46" r="6" fill="#fff"/></svg>`;
-const INDO = {
-  METRO: "Indo para o metrô",
-  CAMPUS: "Indo para o campus",
-};
+const LUGAR = { METRO: "o metrô", CAMPUS: "o campus" };
 
 // A hora fica em destaque; o dia vem embaixo, menor.
 const diaDaViagem = (horario, hoje) => {
@@ -131,7 +128,12 @@ export const Rastreio = ({ demonstracao }) => {
   let estado = "Procurando a Jardineira";
   if (falhou) estado = "O servidor não respondeu. Tentando de novo";
   else if (parado) estado = "Sem viagem agora";
-  else if (posicao) estado = INDO[posicao.destination] || "A Jardineira está a caminho";
+  else if (posicao) {
+    // Entre uma viagem e outra do mesmo horário, o ônibus faz o caminho contrário: está voltando.
+    const voltando = primeiro?.agora && !proximoHorario(agora, ocorrencias, posicao.destination)?.agora;
+    const lugar = LUGAR[posicao.destination];
+    estado = lugar ? `${voltando ? "Voltando" : "Indo"} para ${lugar}` : "A Jardineira está a caminho";
+  }
 
   const mover = (x, y) => {
     const semMovimento = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
