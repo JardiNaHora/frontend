@@ -43,6 +43,8 @@ Faltam seis:
 
 Anotado, não corrigido: quando o servidor volta e a sessão acabou, o painel leva à entrada sem a pessoa tocar em nada. Na véspera de um dia todo cancelado, o cartão mostra a viagem seguinte, mas não diz que o dia foi cancelado.
 
+Opiniões da revisão, não aplicadas: o botão "Ruas" poderia se chamar "Mapa completo", e o título da lista e as canceladas poderiam dizer "amanhã", como o cartão.
+
 ## Depende do responsável
 
 - Trocar o endereço em **About > Website**, no repositório do painel, por <https://jardinahora.github.io/frontend/>. O atual abre um site que não é do projeto.

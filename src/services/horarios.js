@@ -60,8 +60,9 @@ export function problemaDaOcorrencia(o) {
 }
 
 // Viagens canceladas que a pessoa ainda esperaria: hoje e no dia da próxima viagem, antes dela.
-export function canceladasAntes({ dia, hora }, ocorrencias = [], destino) {
-  const proximo = proximoHorario({ dia, hora }, ocorrencias, destino);
+// Com `porComecar`, a próxima é a que ainda não começou.
+export function canceladasAntes({ dia, hora }, ocorrencias = [], destino, porComecar = false) {
+  const proximo = proximoHorario({ dia, hora }, ocorrencias, destino, porComecar);
   const dias = [...new Set([dia, proximo?.dia || dia])];
   // Uma viagem extra pode ter a mesma hora de uma do quadro: a hora aparece uma vez.
   return dias.flatMap((data) => horariosDoDia(data, ocorrencias)

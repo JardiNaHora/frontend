@@ -317,7 +317,7 @@ export const Rastreio = ({ demonstracao }) => {
               const horario = proximoHorario(agora, ocorrencias, destino);
               const depois = horario?.agora && proximoHorario(agora, ocorrencias, destino, true);
               const hoje = horario && !horario.agora && horario.dia === agora.dia;
-              const canceladas = textoDasCanceladas(canceladasAntes(agora, ocorrencias, destino), agora.dia);
+              const canceladas = textoDasCanceladas(canceladasAntes(agora, ocorrencias, destino, horario?.agora), agora.dia);
               return (
                 <div key={destino} className={horario && ehPrimeiro(horario, horario.dia) ? "primeiro" : ""}>
                   <dt>{DESTINOS[destino]}</dt>
@@ -371,7 +371,7 @@ export const Rastreio = ({ demonstracao }) => {
           </section>
         )}
         <small className="privacidade">
-          As imagens das ruas vêm do OpenStreetMap, que recebe o seu endereço IP quando elas aparecem.{" "}
+          O mapa completo vem do OpenStreetMap, que recebe o seu endereço IP quando você pede para vê-lo.{" "}
           <a href="https://osmfoundation.org/wiki/Privacy_Policy">Política de privacidade</a>
         </small>
       </div>

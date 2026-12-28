@@ -1541,11 +1541,11 @@ describe("crítica do painel", () => {
     expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora.*Depois, amanhã, 09:45/);
     expect(viagemPara("Para o campus")).not.toHaveTextContent(/ em \d/);
   });
-  test("a seguinte pula a viagem cancelada", async () => {
+  test("a seguinte pula a viagem cancelada e diz qual foi", async () => {
     irPara(EM_VIAGEM);
     servidor({ "/special-occurrence": () => [cancelamento("15:00", "16:00")] });
     abrir("/home");
-    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent("Depois, 17:00"));
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/Depois, 17:00.*15:30 cancelada/));
   });
   test("quanto falta continua contando sem nenhuma posição", async () => {
     irPara("2026-12-22T12:30:00-03:00");
@@ -1570,6 +1570,31 @@ describe("crítica do painel", () => {
     expect(dia()).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(screen.getByLabelText("Acrescentar viagens"));
     expect(screen.queryByRole("button", { name: /Dia inteiro/ })).toBeNull();
+  });
+  test("Dia inteiro acompanha o período e guarda as horas digitadas no rascunho", async () => {
+    servidor({ "/special-occurrence": () => [{ ...cancelamento("22:10", "22:40"), type: "ADD", startDate: "2026-12-23", endDate: "2026-12-23", destination: "CAMPUS", numberOfTrips: 1 }] });
+    const um = abrir("/ocorrencia");
+    await screen.findByText(/^Acrescenta 1 viagem/);
+    mudar("Das", "10:00"); mudar("Às", "12:00");
+    fireEvent.click(botao("Dia inteiro, das 07:00 às 22:00"));
+    mudar("Até o dia", "2026-12-23");
+    expect(screen.getByLabelText("Às")).toHaveValue("22:40");
+    um.unmount();
+    abrir("/ocorrencia");
+    fireEvent.click(await screen.findByRole("button", { name: "Dia inteiro, das 07:00 às 22:40", pressed: true }));
+    expect([screen.getByLabelText("Das").value, screen.getByLabelText("Às").value]).toEqual(["10:00", "12:00"]);
+    // Quem digita as mesmas horas não as perde no primeiro toque.
+    mudar("Das", "07:00"); mudar("Às", "22:40");
+    fireEvent.click(await screen.findByRole("button", { name: "Dia inteiro, das 07:00 às 22:40", pressed: false }));
+    expect(screen.getByLabelText("Das")).toHaveValue("07:00");
+  });
+  test("na demonstração, a hora dos avisos acompanha o horário simulado", async () => {
+    irPara("2026-12-22T19:30:00-03:00");
+    const ficticias = respostasFicticias();
+    const primeira = async () => (await ficticias({ method: "get", url: "/api/notifications" })).data.content[0].sendDate;
+    expect(await primeira()).toBe("2026-12-22T22:27:00.000Z");
+    irPara("2026-12-22T11:50:00-03:00");
+    expect(await primeira()).toBe("2026-12-22T14:47:00.000Z");
   });
   test("o mapa abre com o desenho das ruas e o crédito, sem pedir imagens", async () => {
     const { container } = abrir("/home");

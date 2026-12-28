@@ -68,7 +68,7 @@ A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a
 
 ## Demonstração sem servidor
 
-`sh scripts/demonstracao.sh` gera o painel inteiro com dados fictícios: sem login, API, banco ou cookies. As ruas do mapa vêm do OpenStreetMap, que recebe o IP de quem pede para vê-las. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages` a cada envio ao branch `demonstracao`.
+`sh scripts/demonstracao.sh` gera o painel inteiro com dados fictícios: sem login, API, banco ou cookies. O desenho simples das ruas fica no painel. O mapa completo vem do OpenStreetMap, que recebe o IP de quem pede para vê-lo. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages` a cada envio ao branch `demonstracao`.
 
 No Rastreio, fora do horário das viagens, a demonstração oferece "Ver em funcionamento": as telas passam a usar terça-feira, 11:50, e uma faixa avisa. Isso só existe na demonstração (`src/services/relogio.js`).
 

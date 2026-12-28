@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link } from "react-router";
 import { Erro } from "../components/Erro";
@@ -20,34 +20,31 @@ const periodo = (o) => (o.de === o.ate ? dataCompleta(o.de) : `${dataCompleta(o.
 export const Ocorrencia = ({ demonstracao }) => {
   const dispatch = useDispatch();
   const hoje = agoraNoCampus().dia;
-  const vazia = { tipo: "REMOVER", de: hoje, ate: hoje, inicio: "", fim: "", destino: "METRO", viagens: 1, motivo: "" };
-  const [dados, setDados, situacao] = useRascunho("ocorrencia", vazia);
+  const vazia = { tipo: "REMOVER", de: hoje, ate: hoje, inicio: "", fim: "", destino: "METRO", viagens: 1, motivo: "", diaInteiro: false };
+  const [digitados, setDados, situacao] = useRascunho("ocorrencia", vazia);
+  const { ocorrencias: registradas, falhou, carregar } = useOcorrencias();
+  // No dia inteiro, as horas acompanham o período escolhido. As que a pessoa digitou ficam guardadas para voltar.
+  const tudo = diaInteiro(registradas, digitados.de, digitados.ate);
+  const cheio = digitados.diaInteiro && digitados.tipo === "REMOVER";
+  const dados = cheio ? { ...digitados, ...tudo } : digitados;
   const [erro, setErro] = useState(null);
   const gravacao = useGravacao();
   const { titulo, gravando, feito, setFeito, setFalha, gravar, repetivel } = gravacao;
   const campo = (nome) => ({ id: nome, value: dados[nome], required: true, "aria-invalid": erro?.campo === nome, "aria-describedby": erro?.campo === nome ? "erro" : undefined, onChange: (e) => mudar(nome, e.target.value) });
   const mudar = (nome, valor) => {
-    const novos = { ...dados, [nome]: valor };
+    const mudouHora = nome === "inicio" || nome === "fim";
+    const novos = mudouHora ? { ...dados, diaInteiro: false, [nome]: valor } : { ...digitados, [nome]: valor };
     // O último dia acompanha o primeiro, para o período não ficar ao contrário.
     if (nome === "de" && valor > novos.ate) novos.ate = valor;
     setDados(novos);
   };
 
   // Prévia: o primeiro dia útil do período, com as mesmas regras que valem depois de registrar.
-  const { ocorrencias: registradas, falhou, carregar } = useOcorrencias();
   let dia = dados.de || hoje;
   while ([0, 6].includes(diaDaSemana(dia))) dia = somarDias(dia, 1);
   const vale = dados.de && dados.ate && dados.inicio && dados.fim && dia <= dados.ate && !problemaDaOcorrencia(dados);
   if (!vale && dia > (dados.ate || dia)) dia = diasUteis(dia)[0];
-  // Preenche as horas do dia todo. Outro toque devolve as horas de antes.
-  const tudo = diaInteiro(registradas, dados.de, dados.ate);
-  const cheio = dados.inicio === tudo.inicio && dados.fim === tudo.fim;
-  const antes = useRef({ inicio: "", fim: "" });
-  const alternarDia = () => {
-    if (!cheio) antes.current = { inicio: dados.inicio, fim: dados.fim };
-    setErro(null);
-    setDados({ ...dados, ...(cheio ? antes.current : tudo) });
-  };
+  const alternarDia = () => { setErro(null); setDados({ ...digitados, diaInteiro: !cheio }); };
   const previa = horariosDoDia(dia, vale ? [...registradas, { ...dados, viagens: Number(dados.viagens) }] : registradas);
 
   const registrar = () => {
@@ -62,8 +59,8 @@ export const Ocorrencia = ({ demonstracao }) => {
     }
     return gravar(async () => {
       const { id } = await dispatch(registrarOcorrencia(dados));
-      situacao.enviado(dados, vazia);
-      return { texto: "Ocorrência registrada.", registrada: id, dados, desfazer: true };
+      situacao.enviado(digitados, vazia);
+      return { texto: "Ocorrência registrada.", registrada: id, dados: digitados, desfazer: true };
     }, { texto: "Não foi possível registrar a ocorrência. Os dados continuam aqui." });
   };
   const enviar = (evento) => {
@@ -104,7 +101,7 @@ export const Ocorrencia = ({ demonstracao }) => {
         <fieldset className="opcoes juntas">
           <legend>O que muda?</legend>
           {[["REMOVER", "Cancelar viagens"], ["ADICIONAR", "Acrescentar viagens"]].map(([valor, nome]) => (
-            <label key={valor}><input type="radio" name="tipo" checked={dados.tipo === valor} onChange={() => setDados({ ...dados, tipo: valor })} /><span>{nome}</span></label>
+            <label key={valor}><input type="radio" name="tipo" checked={dados.tipo === valor} onChange={() => setDados({ ...digitados, tipo: valor })} /><span>{nome}</span></label>
           ))}
         </fieldset>
         <div className="campos">
