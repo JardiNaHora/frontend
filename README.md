@@ -14,6 +14,29 @@ npm run dev
 npm test
 ```
 
+## Versão completa no computador
+
+Liga o painel, a API e o banco, sem custo e sem conta em nenhum serviço. Precisa do [Docker](https://docs.docker.com/get-started/get-docker/) aberto. Nesta pasta, rode:
+
+```bash
+docker compose up -d
+```
+
+A primeira vez baixa e monta tudo, e demora alguns minutos. Quando o comando terminar, abra <http://localhost:3000>. A senha das duas contas é `jardineira`.
+
+| Conta | Pode |
+| --- | --- |
+| `admin@exemplo.test` | Tudo, como registrar ocorrências |
+| `passageiro@exemplo.test` | Consultar |
+
+As contas e as viagens são inventadas, e a posição é simulada. Só este computador abre o endereço. A entrada com o Google não funciona aqui.
+
+```bash
+docker compose down             # desliga e guarda os dados
+docker compose down -v          # desliga e apaga os dados
+docker compose up -d --build    # monta de novo, com a API mais recente
+```
+
 ## Telas
 
 | Tela | Quem usa | Origem dos dados |

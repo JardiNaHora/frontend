@@ -1,0 +1,60 @@
+# Versão completa no seu computador: painel, API e banco. Veja "Versão completa" no README.
+name: jardinahora
+services:
+  banco:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: jardinahora
+      POSTGRES_PASSWORD: local
+    volumes: ["banco:/var/lib/postgresql/data"]
+    healthcheck:
+      test: pg_isready -h localhost -U postgres -d jardinahora
+      interval: 2s
+      retries: 30
+
+  api:
+    # Baixa a API do GitHub. Para usar uma cópia sua: API=../backend docker compose up -d --build
+    build: "${API:-https://github.com/JardiNaHora/backend.git#demonstracao}"
+    environment:
+      PROD_DB_HOST: banco
+      PROD_DB_PORT: 5432
+      PROD_DB_NAME: jardinahora
+      PROD_DB_USERNAME: postgres
+      PROD_DB_PASSWORD: local
+      FRONTEND_URL: http://localhost:3000
+      # A versão local entra só com e-mail e senha.
+      GOOGLE_CLIENT_ID: local
+      GOOGLE_CLIENT_SECRET: local
+      GITHUB_CLIENT_ID: local
+      GITHUB_CLIENT_SECRET: local
+    depends_on:
+      banco: { condition: service_healthy }
+
+  # Espera a API criar as tabelas, põe os dados de exemplo e termina.
+  exemplos:
+    image: postgres:16-alpine
+    environment: { PGHOST: banco, PGUSER: postgres, PGPASSWORD: local, PGDATABASE: jardinahora }
+    volumes: ["./local/exemplos.sql:/exemplos.sql:ro"]
+    command:
+      - sh
+      - -c
+      - |
+        for vez in $$(seq 90); do
+          [ "$$(psql -Atc "select 1 from tb_user_roles where role_name = 'ADMIN'" 2>/dev/null)" = 1 ] && exec psql -q -v ON_ERROR_STOP=1 -1 -f /exemplos.sql
+          sleep 2
+        done
+        echo "A API não iniciou. Veja: docker compose logs api" >&2
+        exit 1
+    depends_on: [api]
+
+  painel:
+    build:
+      context: .
+      dockerfile: local/Dockerfile
+    # Só este computador abre: as senhas de exemplo são públicas.
+    ports: ["127.0.0.1:3000:80"]
+    depends_on:
+      exemplos: { condition: service_completed_successfully }
+
+volumes:
+  banco:
