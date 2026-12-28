@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
+import { useOutletContext } from "react-router";
 import { Erro } from "../components/Erro";
 import { Fonte } from "../components/Fonte";
 import { dataCurta, dataPorExtenso, diaCurto } from "../services/datas";
@@ -9,6 +11,8 @@ const ESPACO = 16;
 
 export const Horarios = () => {
   const { ocorrencias, falhou, carregar } = useOcorrencias();
+  const semServidor = useSelector((state) => state.sessao.estado === "erro");
+  const reabrir = useOutletContext()?.abrir;
   const agora = agoraNoCampus();
   const semanaAtual = diasUteis(agora.dia);
   const inicial = semanaAtual.includes(agora.dia) ? agora.dia : semanaAtual[0];
@@ -87,6 +91,7 @@ export const Horarios = () => {
         </div>
       </div>
       {falhou && <Erro texto="Não foi possível conferir se há viagens canceladas ou extras." repetir={carregar} />}
+      {semServidor && <Erro texto="O servidor não respondeu. Estes são os horários previstos: não foi possível conferir se há viagens canceladas ou extras." repetir={reabrir} />}
       <fieldset className="dias">
         <legend className="oculto">Dia da semana</legend>
         {semana.map((d) => (

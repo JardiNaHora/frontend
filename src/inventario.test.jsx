@@ -82,7 +82,7 @@ describe("rastreio", () => {
     ["CAMPUS", EM_VIAGEM, "Voltando para o campus"],
     ["CAMPUS", EM_VIAGEM_AO_CAMPUS, "Indo para o campus"],
     ["METRO", EM_VIAGEM_AO_CAMPUS, "Voltando para o metrô"],
-    ["OUTRO", EM_VIAGEM, "A Jardineira está a caminho"],
+    ["OUTRO", EM_VIAGEM, "No meio do caminho"],
   ])("sentido %s em %s", async (destination, quando, texto) => {
     irPara(quando);
     servidor({ "/position": () => ({ lat: -3.87, lng: -38.615, destination, simulated: true }) });
@@ -421,7 +421,7 @@ describe("ocorrência", () => {
     expect(screen.getByLabelText("Número de viagens")).toHaveAttribute("min", "1");
     expect(screen.getByLabelText("Número de viagens")).toHaveAttribute("max", "99");
     expect(screen.getByLabelText("Até o dia")).toHaveAttribute("min", "2026-12-22");
-    expect(screen.getByText("Quem entra no painel vê a mudança nos horários.")).toBeInTheDocument();
+    expect(screen.getByText("Todos veem a mudança nos horários, mesmo sem entrar. O motivo só aparece para quem entrou.")).toBeInTheDocument();
   });
   test("depois de registrar, confirma e limpa", async () => {
     abrir("/ocorrencia");
@@ -888,10 +888,18 @@ describe("ocorrências na API", () => {
     abrir("/home");
     await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent("15:30"));
   });
-  test("a página sem login não pede as ocorrências", async () => {
+  test("a página sem login só pede a leitura pública, e mostra a viagem cancelada", async () => {
+    const { id, reason, createdAt, ...publica } = CANCELA;
+    servidor({ "/special-occurrence/public": () => [publica] });
     abrir("/demonstracao");
-    await screen.findByText("Sem viagem agora");
-    expect(feitos("get")).toHaveLength(0);
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/15:30.*11:40 cancelada/));
+    expect(feitos("get").map((p) => p.url)).toEqual(["/special-occurrence/public"]);
+  });
+  test("sem login, com uma API que ainda não tem a leitura pública, avisa", async () => {
+    servidor({ "/special-occurrence/public": () => "<!DOCTYPE html><title>Entrar</title>" });
+    abrir("/demonstracao");
+    expect(await screen.findByText(AVISO)).toHaveAttribute("role", "alert");
+    expect(viagemPara("Para o metrô")).toHaveTextContent("11:40");
   });
   test.each(["/viagens", "/home"])("%s avisa quando não consegue conferir, e tenta de novo", async (caminho) => {
     const api = comLista([CANCELA]);
@@ -1430,6 +1438,91 @@ test("a entrada explica o limite de tentativas", async () => {
 });
 test("servidor fora: a tela tem título", async () => {
   servidor({ "/home/auth": falha(500) });
-  abrir("/viagens");
-  expect(await screen.findByRole("heading", { level: 1, name: "O painel não abriu" })).toBeInTheDocument();
+  abrir("/notificacoes");
+  expect(await screen.findByRole("heading", { level: 1, name: "Esta tela não abriu" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "horários" })).toHaveAttribute("href", "/viagens");
+});
+
+describe("crítica do painel", () => {
+  const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
+  const NO_METRO = { lat: -3.8677, lng: -38.6197, destination: null, simulated: false };
+  const cancelamento = (startTime, endTime) => ({ id: startTime, type: "REMOVE", startDate: "2026-12-22", endDate: "2026-12-22", startTime, endTime, reason: "Exemplo", createdAt: "2026-12-22T10:00:00Z" });
+
+  test.each(["/home", "/viagens"])("com o servidor fora, %s abre com os horários e avisa que não conferiu", async (caminho) => {
+    servidor({ "/": falha(503) });
+    abrir(caminho);
+    expect(await screen.findByText(/horários previstos.*não foi possível conferir/i)).toHaveAttribute("role", "alert");
+    expect(screen.getAllByText("11:40").length).toBeGreaterThan(0);
+    expect(pedidos.some((p) => p.url.startsWith("/special-occurrence"))).toBe(false);
+  });
+  test("quando o servidor volta, o rastreio entra de novo sozinho", async () => {
+    let ligado = false;
+    const seLigado = (dados) => () => (ligado ? dados : falha(503)());
+    servidor({ "/home/auth": seLigado(PASSAGEIRO), "/position": seLigado(""), "/special-occurrence": seLigado([cancelamento("11:00", "12:30")]) });
+    abrir("/home");
+    await screen.findByText(/Horários previstos/);
+    ligado = true;
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent("11:40 cancelada"), { timeout: 4000 });
+    expect(screen.queryByText(/Horários previstos/)).toBeNull();
+  });
+  test("uma página no lugar da posição é servidor fora, e não leva à entrada", async () => {
+    servidor({ "/home/auth": falha(503), "/position": () => "<!DOCTYPE html><title>JardiNaHora</title>" });
+    abrir("/home");
+    expect(await screen.findByText("O servidor não respondeu. Tentando de novo")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Senha")).toBeNull();
+  });
+  test("viagens canceladas aparecem no cartão do sentido delas, até a hora em que acabariam", async () => {
+    servidor({ "/special-occurrence": () => [cancelamento("11:00", "12:30"), cancelamento("15:00", "16:00")] });
+    const um = abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/17:00.*11:40 e 15:30 canceladas/));
+    expect(viagemPara("Para o campus")).not.toHaveTextContent("cancelada");
+    um.unmount();
+    irPara("2026-12-22T12:20:00-03:00");
+    abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent("15:30 cancelada"));
+    expect(viagemPara("Para o metrô")).not.toHaveTextContent("11:40");
+  });
+  test("uma viagem extra cancelada na mesma hora de outra não repete a hora", async () => {
+    const extra = { ...cancelamento("11:40", "12:00"), id: "extra", type: "ADD", destination: "METRO", numberOfTrips: 1, createdAt: "2026-12-22T09:00:00Z" };
+    servidor({ "/special-occurrence": () => [extra, cancelamento("11:00", "12:30")] });
+    abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/até 16:15\s*11:40 cancelada$/));
+  });
+  test("a posição simulada continua marcada como simulada quando o servidor cai", async () => {
+    irPara(EM_VIAGEM);
+    let vezes = 0;
+    servidor({ "/position": () => ((vezes += 1) === 1 ? { ...NO_METRO, simulated: true, updatedAt: "2026-12-22T14:50:00Z" } : falha(503)()) });
+    abrir("/home");
+    expect((await screen.findByText(/Última posição às/, {}, { timeout: 3500 })).parentElement).toHaveTextContent(/Não é um veículo real\./);
+  });
+  test("se a posição volta antes do resto, o painel insiste até entrar", async () => {
+    let ligado = false;
+    servidor({ "/home/auth": () => (ligado ? PASSAGEIRO : falha(503)()), "/position": () => "" });
+    abrir("/home");
+    await waitFor(() => expect(pedidos.filter((p) => p.url === "/home/auth").length).toBeGreaterThan(1));
+    ligado = true;
+    await waitFor(() => expect(screen.queryByText(/Horários previstos/)).toBeNull(), { timeout: 12000 });
+  }, 15000);
+  test("a posição real diz o lugar e a idade, pela hora do servidor", async () => {
+    irPara(EM_VIAGEM);
+    servidor();
+    const ficticias = api.defaults.adapter;
+    // O relógio do aparelho está 10 minutos adiantado em relação ao servidor.
+    api.defaults.adapter = async (config) => (config.url !== "/position" ? ficticias(config)
+      : { data: { ...NO_METRO, updatedAt: "2026-12-22T14:39:53Z" }, status: 200, headers: { date: "Tue, 22 Dec 2026 14:40:00 GMT" }, config });
+    abrir("/home");
+    expect(await screen.findByRole("heading", { level: 1, name: "Perto do metrô" })).toBeInTheDocument();
+    expect(screen.getByText("Ao vivo").parentElement).toHaveTextContent(/^Ao vivo, há [78] s\.$/);
+    expect(screen.getByText("Ao vivo").closest("[role=status]")).toBeNull();
+  });
+  test.each([["o sinal se perde", () => "", "Sem sinal do ônibus", 0], ["o servidor cai", falha(503), "O servidor não respondeu. Tentando de novo", 1]])(
+    "quando %s, fica a hora e o lugar da última posição", async (_, depois, titulo, noMapa) => {
+      irPara(EM_VIAGEM);
+      let vezes = 0;
+      servidor({ "/position": () => ((vezes += 1) === 1 ? { ...NO_METRO, updatedAt: "2026-12-22T14:49:40Z" } : depois()) });
+      const { container } = abrir("/home");
+      expect(await screen.findByRole("heading", { level: 1, name: titulo }, { timeout: 3500 })).toBeInTheDocument();
+      expect(screen.getByText("Última posição às 11:49").parentElement).toHaveTextContent(/há \d+ s: perto do metrô\.$/);
+      await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(noMapa));
+    });
 });

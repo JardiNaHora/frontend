@@ -1,17 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import L from "leaflet";
-import api from "../services/api";
+import { useOutletContext } from "react-router";
 import { Erro } from "../components/Erro";
 import { Folha } from "../components/Folha";
 import { Fonte } from "../components/Fonte";
 import { Linha } from "../components/Linha";
 import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
-import { agoraNoCampus, DESTINOS, horariosDoDia, proximoHorario } from "../services/horarios";
+import { agoraNoCampus, canceladasAntes, DESTINOS, horariosDoDia, proximoHorario } from "../services/horarios";
 import { esquecer, guardar, ler } from "../services/local";
 import { CAMPUS, METRO } from "../services/mapa";
 import { useOcorrencias } from "../services/ocorrencias";
+import { buscarPosicao, ehAtual, haQuanto, horaDaPosicao, lugarDoOnibus } from "../services/posicao";
 import { simularHorario, useHorarioSimulado } from "../services/relogio";
 import { buscarFrota, naRua, situacaoDoVeiculo } from "../services/veiculos";
 
@@ -33,14 +34,30 @@ const diaDaViagem = (horario, hoje) => {
 };
 const SETAS = [["cima", 0, -1, "↑"], ["a esquerda", -1, 0, "←"], ["a direita", 1, 0, "→"], ["baixo", 0, 1, "↓"]];
 
-// Sem sinal do ônibus, a API responde sem corpo.
-const buscarPosicao = () => api.get("/position").then(({ data }) => data || null);
+// "11:40 cancelada" ou "11:40 e 15:30 canceladas". O dia só aparece quando não é hoje.
+const textoDasCanceladas = (canceladas, hoje) => {
+  if (!canceladas.length) return "";
+  const horas = canceladas.map((h) => (h.dia === hoje ? h.inicio : `${dataCurta(h.dia)}, ${h.inicio}`));
+  return `${new Intl.ListFormat("pt-BR").format(horas)} ${horas.length === 1 ? "cancelada" : "canceladas"}`;
+};
+const SIMULADA = "Posição simulada, em linha direta. Não é um veículo real.";
+// A idade da posição, contada a cada segundo. Fica fora do anúncio do leitor de tela, que repetiria sem parar.
+const Idade = ({ posicao, perdida }) => {
+  const [, contar] = useState(0);
+  useEffect(() => { const relogio = setInterval(() => contar((n) => n + 1), 1000); return () => clearInterval(relogio); }, []);
+  const lugar = lugarDoOnibus(posicao);
+  if (posicao.momento === null) return <p>{lugar}. {posicao.simulated && SIMULADA}</p>;
+  if (perdida || !ehAtual(posicao)) return <p><b>Última posição às {horaDaPosicao(posicao)}</b>, {haQuanto(posicao)}: {lugar.toLowerCase()}. {posicao.simulated && SIMULADA}</p>;
+  if (posicao.simulated) return <p>{lugar}, {haQuanto(posicao)}. {SIMULADA}</p>;
+  return <p>{posicao.destination && `${lugar}. `}<b>Ao vivo</b>, {haQuanto(posicao)}.</p>;
+};
 const icone = () => L.divIcon({ html: ONIBUS, className: "onibus", iconSize: [48, 48] });
 
 export const Rastreio = ({ demonstracao }) => {
   const caixa = useRef(null);
   const { ocorrencias, falhou: semOcorrencias, carregar } = useOcorrencias();
   const [posicao, setPosicao] = useState(null);
+  const [ultima, setUltima] = useState(null);
   const [respondeu, setRespondeu] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [ruas, setRuas] = useState(() => ler("ruas") === true);
@@ -48,7 +65,10 @@ export const Rastreio = ({ demonstracao }) => {
   const [convite, setConvite] = useState(() => Boolean(window.matchMedia?.("(min-width: 960px)").matches));
   const [frota, setFrota] = useState([]);
   const [eu, setEu] = useState(null);
-  const dentro = useSelector((state) => state.sessao.estado === "dentro");
+  const estadoDaSessao = useSelector((state) => state.sessao.estado);
+  const dentro = estadoDaSessao === "dentro";
+  const semServidor = estadoDaSessao === "erro";
+  const reabrir = useOutletContext()?.abrir;
   const [semFundo, setSemFundo] = useState(false);
   const [setas, setSetas] = useState(false);
   const [coberto, setCoberto] = useState(false);
@@ -65,7 +85,7 @@ export const Rastreio = ({ demonstracao }) => {
     L.control.zoom({ position: "topright", zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(mapa);
     // O trajeto inteiro cabe na parte do mapa que o painel do celular não cobre.
     const enquadrar = () => {
-      const painel = window.matchMedia?.("(min-width: 960px)").matches ? 0 : 56;
+      const painel = window.matchMedia?.("(min-width: 960px)").matches ? 0 : document.querySelector(".puxador")?.offsetHeight || 56;
       mapa.fitBounds([CAMPUS, METRO], { paddingTopLeft: [50, 56], paddingBottomRight: [caixa.current.clientWidth < 340 ? 110 : 76, 50 + painel], animate: false });
       mapa.mexeu = false;
     };
@@ -103,6 +123,7 @@ export const Rastreio = ({ demonstracao }) => {
         const dados = await buscarPosicao();
         if (!ativo) return;
         setPosicao(dados);
+        if (dados) setUltima(dados);
         setRespondeu(true);
         setFalhou(false);
       } catch {
@@ -124,6 +145,14 @@ export const Rastreio = ({ demonstracao }) => {
       mapa.remove();
     };
   }, []);
+
+  // O servidor voltou: entra de novo sem esperar o toque, e insiste enquanto só parte dele responde.
+  useEffect(() => {
+    if (!semServidor || !respondeu || falhou || !reabrir) return undefined;
+    reabrir();
+    const relogio = setInterval(reabrir, INTERVALO_DA_FROTA);
+    return () => clearInterval(relogio);
+  }, [semServidor, respondeu, falhou, reabrir]);
 
   // As imagens das ruas vêm de outro site, que recebe o IP: só depois de a pessoa pedir. A escolha fica no aparelho.
   useEffect(() => {
@@ -235,7 +264,7 @@ export const Rastreio = ({ demonstracao }) => {
     // Entre uma viagem e outra do mesmo horário, o ônibus faz o caminho contrário: está voltando.
     const voltando = primeiro?.agora && !proximoHorario(agora, ocorrencias, posicao.destination)?.agora;
     const lugar = LUGAR[posicao.destination];
-    estado = lugar ? `${voltando ? "Voltando" : "Indo"} para ${lugar}` : "A Jardineira está a caminho";
+    estado = lugar ? `${voltando ? "Voltando" : "Indo"} para ${lugar}` : lugarDoOnibus(posicao);
   }
 
   const mover = (x, y) => {
@@ -259,21 +288,24 @@ export const Rastreio = ({ demonstracao }) => {
           <Linha posicao={parado ? null : posicao} />
           {parado && !falhou && <p>O ônibus aparece no mapa durante as viagens.</p>}
           {semSinal && !parado && !falhou && <p>Há viagem prevista agora, mas a posição não está chegando. Siga os horários.</p>}
-          {posicao?.simulated && !parado && !falhou && <p>Posição simulada, em linha direta. Não é um veículo real.</p>}
+          {semSinal && !parado && !falhou && ultima && <Idade posicao={ultima} perdida />}
+          {posicao && !parado && <Idade posicao={posicao} perdida={falhou} />}
           {falhou && posicao && !parado && <p>O mapa mostra a última posição recebida.</p>}
           {semFundo && <Erro texto="O fundo do mapa não carregou. As paradas continuam no lugar certo." repetir={recarregarFundo} />}
           {demonstracao && parado && !simulado && (
             <button type="button" className="ver" onClick={() => simularHorario(true)}>Ver em funcionamento</button>
           )}
           {semOcorrencias && <Erro texto="Não foi possível conferir se há viagens canceladas ou extras." repetir={carregar} />}
+          {semServidor && <Erro texto="Horários previstos. Não foi possível conferir se há viagens canceladas ou extras." repetir={reabrir} />}
           <h2>Próximas viagens</h2>
           <dl id="saidas">
             {["METRO", "CAMPUS"].map((destino) => {
               const horario = proximoHorario(agora, ocorrencias, destino);
+              const canceladas = textoDasCanceladas(canceladasAntes(agora, ocorrencias, destino), agora.dia);
               return (
                 <div key={destino} className={horario && ehPrimeiro(horario, horario.dia) ? "primeiro" : ""}>
                   <dt>{DESTINOS[destino]}</dt>
-                  <dd>{horario ? <><b className="hora">{horario.agora ? "Agora" : horario.inicio}</b> {diaDaViagem(horario, agora.dia)}</> : "Sem viagens nos próximos dias"}</dd>
+                  <dd>{horario ? <><b className="hora">{horario.agora ? "Agora" : horario.inicio}</b> {diaDaViagem(horario, agora.dia)}</> : "Sem viagens nos próximos dias"}{canceladas && <b className="cancelada">{canceladas}</b>}</dd>
                 </div>
               );
             })}

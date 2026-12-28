@@ -13,22 +13,25 @@ export const Folha = ({ titulo, aoAbrir, children }) => {
     const saidas = document.getElementById("saidas");
     const painel = caixa.current;
     const vigia = new ResizeObserver(() => {
+      painel.parentElement.style.setProperty("--puxador", `${painel.querySelector(".puxador").offsetHeight || 56}px`);
       const aoLado = saidas.getBoundingClientRect().right <= painel.getBoundingClientRect().left + 1;
       painel.style.setProperty("--ate", `${aoLado ? 24 : saidas.offsetTop - 5}px`);
     });
     vigia.observe(saidas.parentElement);
     vigia.observe(painel.parentElement);
+    vigia.observe(painel.querySelector(".puxador"));
     return () => vigia.disconnect();
   }, []);
 
+  const fechada = () => caixa.current.offsetHeight - caixa.current.querySelector(".puxador").offsetHeight;
   const segurar = (e) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    puxada.current = { y: e.clientY, base: aberta ? 0 : caixa.current.offsetHeight - 56, em: null };
+    puxada.current = { y: e.clientY, base: aberta ? 0 : fechada(), em: null };
   };
   const puxar = (e) => {
     const p = puxada.current;
     if (!p || p.soltou || (p.em === null && Math.abs(e.clientY - p.y) < 6)) return;
-    p.em = Math.min(caixa.current.offsetHeight - 56, Math.max(0, p.base + e.clientY - p.y));
+    p.em = Math.min(fechada(), Math.max(0, p.base + e.clientY - p.y));
     caixa.current.classList.add("puxando");
     caixa.current.style.transform = `translateY(${p.em}px)`;
   };

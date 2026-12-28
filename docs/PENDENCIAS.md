@@ -30,6 +30,14 @@ Revisão feita em 28/12/2026 por um agente que só lê: oito defeitos, todos cor
 | Painel, API e PostgreSQL juntos, no computador de teste | 40 passaram |
 | Velocidade em celular simulado, com rede e processador lentos | LCP 1,97 s, CLS 0,089 (no ar: 1,74 a 2,07 s e 0,152) |
 
+## Crítica do painel
+
+Das 12 sugestões, seis estão no branch `claude/project-thread-koj9ab`, no painel e na API: servidor fora, cancelamentos, letra ampliada, idade da posição, lugar do ônibus em texto e faixa da demonstração. A API entra no ar antes do painel: sem a leitura pública, quem não entrou vê o aviso de que os cancelamentos não foram conferidos.
+
+Faltam seis: a faixa de horário ("Das 11:40 às 12:20"), feriados, a viagem seguinte, o botão "Dia inteiro", a hora dos avisos e o desenho das ruas.
+
+Anotado, não corrigido: quando o servidor volta e a sessão acabou, o painel leva à entrada sem a pessoa tocar em nada. Na véspera de um dia todo cancelado, o cartão mostra a viagem seguinte, mas não diz que o dia foi cancelado.
+
 ## Depende do responsável
 
 - Juntar ao `development` os PRs [da API](https://github.com/JardiNaHora/backend/pull/158) e [do painel](https://github.com/JardiNaHora/frontend/pull/47), nessa ordem.

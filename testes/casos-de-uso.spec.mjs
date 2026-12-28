@@ -18,10 +18,12 @@ test("UC01 Entrar com e-mail ou Google, senha recusada e limite de tentativas", 
   expect((await envio).postData()).toContain("username=rita%40exemplo.test");
 });
 test("UC02 Ver o rastreio sem entrar, sem pedir nada que exija login", async ({ page }) => {
-  const pedidos = await api(page, { "/home/auth": 401, "/position": { lat: -3.87, lng: -38.615, simulated: false } });
+  const pedidos = await api(page, { "/home/auth": 401, "/position": { lat: -3.87, lng: -38.615, simulated: false },
+    "/special-occurrence/public": [{ type: "REMOVE", startDate: "2026-12-22", endDate: "2026-12-22", startTime: "11:00", endTime: "12:30", destination: null, numberOfTrips: null }] });
   await page.goto(`${PAINEL}/demonstracao`);
   await expect(page.locator(".onibus")).toBeVisible();
-  expect([...new Set(pedidos)].filter((pedido) => !["GET /position", "GET /home/auth"].includes(pedido))).toEqual([]);
+  await expect(page.locator("#saidas")).toContainText("11:40 cancelada");
+  expect([...new Set(pedidos)].filter((pedido) => !["GET /position", "GET /home/auth", "GET /special-occurrence/public"].includes(pedido))).toEqual([]);
 });
 test("UC03 Ver onde está o ônibus e quando ele está sem sinal", async ({ page }) => {
   await api(page, { "/home/auth": 401, "/position": 204 });
@@ -147,6 +149,41 @@ test("UC15 Se o servidor não responde, dá para tentar de novo", async ({ page 
   await botao(page, "Tentar de novo").click();
   await titulo(page, "Horários");
 });
+test("UC15 Com o servidor fora, o rastreio mostra os horários previstos", async ({ page }) => {
+  await api(page, { "/home/auth": 500, "/position": 500 });
+  await page.goto(`${PAINEL}/home`);
+  await titulo(page, "O servidor não respondeu. Tentando de novo");
+  await expect(page.getByRole("alert")).toContainText("Horários previstos.");
+  await expect(page.locator("#saidas")).toContainText("11:40");
+});
+// Celular simulado: só nele o navegador aumenta a letra como o Android faz.
+for (const largura of [320, 360, 390]) {
+  test(`UC16 Com a letra em 130% e 160%, nada sai do cartão nem do menu, em ${largura} px`, async ({ browser }) => {
+    const contexto = await browser.newContext({ viewport: { width: largura, height: 780 }, isMobile: true, hasTouch: true, locale: "pt-BR", timezoneId: "America/Fortaleza" });
+    const page = await contexto.newPage();
+    await page.goto(`${DEMO}/home`);
+    await botao(page, /Viagens de/).waitFor();
+    for (const letra of [130, 160]) {
+      await page.evaluate((valor) => { document.documentElement.style.webkitTextSizeAdjust = `${valor}%`; }, letra);
+      await expect.poll(() => page.evaluate(() => {
+        const texto = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+        const sai = (e, caixa) => { const t = texto(e), c = caixa.getBoundingClientRect(); return t.width > 0 && (t.left < c.left - 1 || t.right > c.right + 1 || t.bottom > c.bottom + 1); };
+        return [
+          ...[...document.querySelectorAll("#saidas .hora")].filter((e) => sai(e, e.closest("div"))),
+          ...[...document.querySelectorAll("nav a > span")].filter((e) => sai(e, e.closest("nav a"))),
+          ...[...document.querySelectorAll("nav a, nav a > .contador")].filter((e) => { const r = e.getBoundingClientRect(), n = e.closest("nav").getBoundingClientRect(); return r.width > 0 && (r.right > n.right + 1 || r.bottom > n.bottom + 1); }),
+        ].map((e) => e.textContent);
+      }), `letra em ${letra}%`).toEqual([]);
+    }
+    // Sem entrar, não há menu: a altura da barra de cima é medida do mesmo jeito.
+    await api(page, { "/position": 204, "/special-occurrence/public": [] });
+    await page.goto(`${PAINEL}/demonstracao`);
+    await botao(page, /Viagens de/).waitFor();
+    await page.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = "160%"; });
+    await expect.poll(() => page.evaluate(() => Math.abs(parseFloat(getComputedStyle(document.querySelector(".moldura")).getPropertyValue("--topo")) - document.querySelector("header").offsetHeight))).toBeLessThanOrEqual(1);
+    await contexto.close();
+  });
+}
 test("UC16 Usar só com o teclado: pular para o conteúdo e foco no conteúdo ao trocar de tela", async ({ page }) => {
   await page.goto(`${DEMO}/home`);
   await titulo(page, "Sem viagem agora");
@@ -161,6 +198,21 @@ test("UC17 Ver a demonstração em funcionamento", async ({ page }) => {
   await botao(page, "Ver em funcionamento").click();
   await expect(page.getByText(/Horário simulado/)).toBeVisible();
   await expect(page.locator(".onibus")).toBeVisible();
+});
+test("UC17 A faixa da demonstração não cobre nem empurra a tela", async ({ page }) => {
+  const caixa = (seletor) => page.locator(seletor).first().boundingBox();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`${DEMO}/home`);
+  await botao(page, "Ver em funcionamento").click();
+  await expect.poll(async () => { const [painel, menu] = [await caixa(".puxador"), await caixa("nav")]; return Math.round(painel.y + painel.height - menu.y); }).toBe(0);
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto("about:blank");
+  await page.goto(`${DEMO}/home`);
+  await expect.poll(async () => { const aviso = await caixa("div.recado"); return aviso.y + aviso.height; }).toBeLessThanOrEqual(650);
+  await page.goto(`${DEMO}/relatorio-criar`);
+  await botao(page, "Buscar viagens").click();
+  await expect(page.locator("table")).toBeVisible();
+  expect((await caixa("h1")).y).toBeLessThan((await caixa("table")).y);
 });
 test("UC18 Anotar as viagens feitas", async ({ page }) => {
   await page.goto(`${DEMO}/registrar-viagem`);

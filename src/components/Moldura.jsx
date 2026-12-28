@@ -26,6 +26,8 @@ const Item = ({ para, nome, Icone, naoLidas }) => (
 
 const TELAS = [...PRINCIPAIS, ...OUTRAS, ...ADMINISTRACAO, { para: "/mais", nome: "Mais" }];
 const DENTRO_DE_MAIS = [...OUTRAS, ...ADMINISTRACAO].map((tela) => tela.para);
+// Sem o servidor, estas telas ainda ajudam: os horários ficam no próprio painel.
+const SEM_SERVIDOR = ["/home", "/viagens"];
 const ehAdministracao = (caminho) => ADMINISTRACAO.some((tela) => tela.para === caminho);
 
 export const Moldura = ({ publica, demonstracao, children }) => {
@@ -34,6 +36,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
   const naoLidas = Math.max(0, total - segurados);
   const { pathname } = useLocation();
   const principal = useRef(null);
+  const moldura = useRef(null);
   const simulado = useHorarioSimulado();
   const simuladoAntes = useRef(simulado);
   const anterior = useRef(pathname);
@@ -68,6 +71,27 @@ export const Moldura = ({ publica, demonstracao, children }) => {
     return () => clearInterval(relogio);
   }, [dispatch, estado]);
 
+  // Com letra ampliada, a barra de cima, o menu e a faixa crescem: o resto da tela usa a altura de verdade.
+  useEffect(() => {
+    const caixa = moldura.current;
+    if (!caixa || !window.ResizeObserver) return undefined; // ao sair, a moldura já não está na tela
+    const medir = () => {
+      const faixa = caixa.querySelector(".faixa");
+      caixa.style.setProperty("--faixa", `${faixa ? faixa.offsetHeight : 0}px`);
+      const menu = caixa.querySelector("nav");
+      // Sem entrar, não há menu: a barra de cima fica só no celular.
+      const celular = menu ? getComputedStyle(menu).position === "fixed" : !window.matchMedia?.("(min-width: 960px)").matches;
+      for (const [nome, elemento] of [["--menu", menu], ["--topo", caixa.querySelector("header")]]) {
+        if (celular && elemento) caixa.style.setProperty(nome, `${elemento.offsetHeight}px`);
+        else caixa.style.removeProperty(nome);
+      }
+    };
+    const vigia = new ResizeObserver(medir);
+    caixa.querySelectorAll("nav, header, .faixa").forEach((parte) => vigia.observe(parte));
+    vigia.observe(caixa);
+    medir();
+    return () => vigia.disconnect();
+  }, [simulado, estado]);
   // Ao trocar de tela, o título muda e o foco vai para o conteúdo novo.
   useEffect(() => {
     const tela = TELAS.find(({ para }) => para === pathname);
@@ -96,15 +120,15 @@ export const Moldura = ({ publica, demonstracao, children }) => {
   const conteudo = () => {
     if (publica) return children;
     if (estado === "carregando") return <p role="status">Abrindo…</p>;
-    if (estado === "erro")
-      return <><h1>O painel não abriu</h1><Erro texto="O servidor não respondeu." repetir={abrir} /></>;
+    if (estado === "erro" && !SEM_SERVIDOR.includes(pathname))
+      return <><h1>Esta tela não abriu</h1><Erro texto="O servidor não respondeu." repetir={abrir} /><p>Os <Link to="/viagens">horários</Link> continuam abrindo.</p></>;
     if (ehAdministracao(pathname) && !admin)
       return <p className="erro" role="alert">Só a administração abre esta tela.</p>;
-    return <Outlet key={simulado ? "simulado" : "agora"} />;
+    return <Outlet key={simulado ? "simulado" : "agora"} context={{ abrir }} />;
   };
 
   return (
-    <div className={publica ? "moldura publica" : "moldura"}>
+    <div ref={moldura} className={publica ? "moldura publica" : "moldura"}>
       <a className="pular" href="#conteudo" onClick={pular}>Pular para o conteúdo</a>
       <header>
         <Link className="marca" to={publica ? "/demonstracao" : "/home"}>JardiNaHora</Link>

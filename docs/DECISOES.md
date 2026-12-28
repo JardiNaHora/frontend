@@ -31,3 +31,11 @@ Uma decisão por linha de título, com o motivo. Decisão tomada não se reabre 
 **O rascunho fica no aparelho e é de quem digitou.** Some ao enviar, ao descartar, ao sair ou se outra pessoa entrar.
 
 **Bibliotecas.** `react-router-dom` virou `react-router`, por falhas conhecidas na versão antiga. `@playwright/test` e `axe-core` entraram só para testes: não vão para quem usa o painel.
+
+**Cancelamentos aparecem também para quem não entrou.** A API entrega sem login só o que muda nos horários, de hoje em diante (`GET /special-occurrence/public`). O motivo é texto livre, pode citar pessoas e continua só para quem entrou. As viagens extras vão junto: sem elas, a próxima viagem sairia errada.
+
+**Com o servidor fora, Rastreio e Horários continuam abrindo.** Os horários ficam no próprio painel. A tela avisa que não conferiu cancelamentos nem viagens extras.
+
+**A posição diz a própria idade.** Até 30 segundos, o limite da API, é "Ao vivo". Sem sinal, o ônibus sai do mapa e ficam a hora e o lugar da última posição. A idade usa a hora do servidor.
+
+**"Perto" é até um terço da distância entre as paradas.** Muda em `src/services/posicao.js`. A API real não informa o sentido da viagem: sem ele, o painel diz só o lugar.
