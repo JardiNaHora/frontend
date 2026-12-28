@@ -13,7 +13,7 @@ Valem para quem mexe no projeto, pessoa ou agente. O painel fica aqui; a API, em
 7. Privacidade (LGPD): só dados fictícios em testes, protótipos, capturas e mensagens. Colete só o necessário. Avise antes do toque que envia o IP da pessoa a outro site.
 8. Segredos nunca no código, no protótipo nem na conversa.
 9. Commits pequenos, em português, em um branch de trabalho. Confirme que o envio não publica nada. Branch principal e PR, só quando pedirem.
-10. O trabalho é da equipe e é apresentado assim. Mudança no repositório da equipe depende dela.
+10. Quem decide é o responsável pelo projeto; não é preciso aprovação da equipe. O trabalho teve mais autores: apresente-o assim.
 11. Diga o que testou, o que falhou e o que não testou. Celular simulado não é celular de verdade.
 
 ## O que publica

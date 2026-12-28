@@ -11,7 +11,7 @@ Para voltar atrás: reverter, no branch `demonstracao`, as mudanças feitas depo
 | Etapa | Situação |
 | --- | --- |
 | 1. Regras e registro | Pronta |
-| 2. Endereço no GitHub e dados da equipe | Depende da equipe, abaixo |
+| 2. Endereço no GitHub e dados da equipe | Depende do responsável, abaixo |
 | 3. API: banco, veículos, viagens, posição, acessos, avisos | Pronta no branch |
 | 4. Rastreio: sem sinal, ruas, onde eu estou, vários ônibus | Pronta no branch |
 | 5. Rascunho, "Desfazer" e edição simultânea | Pronta no branch |
@@ -30,11 +30,11 @@ Revisão feita em 28/12/2026 por um agente que só lê: oito defeitos, todos cor
 | Painel, API e PostgreSQL juntos, no computador de teste | 40 passaram |
 | Velocidade em celular simulado, com rede e processador lentos | LCP 1,97 s, CLS 0,089 (no ar: 1,74 a 2,07 s e 0,152) |
 
-## Depende da equipe
+## Depende do responsável
 
-- Levar as mudanças para o branch `development`, por PR.
+- Juntar ao `development` os PRs [da API](https://github.com/JardiNaHora/backend/pull/158) e [do painel](https://github.com/JardiNaHora/frontend/pull/47), nessa ordem.
 - Trocar o endereço em **About > Website**, no repositório do painel, por <https://jardinahora.github.io/frontend/>. O atual abre um site que não é do projeto.
-- Dados pessoais da equipe em três arquivos do branch `development` e no histórico do Git. A versão nova não os tem. Apagar do histórico reescreve o repositório de todos: a equipe decide.
+- Dados pessoais da equipe em três arquivos do branch `development` e no histórico do Git. A versão nova não os tem. Apagar do histórico reescreve o repositório: quem tiver uma cópia precisa baixar de novo.
 - Escolher a hospedagem.
 
 ## Falta testar
