@@ -19,6 +19,8 @@ const ESTADOS = {
   "Cadastros, retirar o próprio acesso": ["/gerenciar-cadastro", async (page) => { await page.locator("#email").fill("ana@exemplo.test"); await botao("Buscar cadastro")(page); await botao(/^Retirar/)(page); }],
   "Entrar": [`${PAINEL}/login?error=limite`],
   "Servidor fora": [`${PAINEL}/home`],
+  "Servidor fora, nos horários": [`${PAINEL}/viagens`],
+  "Servidor fora, nas outras telas": [`${PAINEL}/notificacoes`],
 };
 const TAMANHOS = [[320, 640], [360, 740], [390, 844], [412, 915], [768, 1024], [1280, 800], [1920, 1080], [1366, 650], [844, 390]];
 
