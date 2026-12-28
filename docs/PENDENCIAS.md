@@ -1,0 +1,38 @@
+# Pendências
+
+## Andamento
+
+Branch de trabalho `claude/peaceful-johnson-4d5tru`, no painel e na API. Nada publicado.
+
+| Etapa | Situação |
+| --- | --- |
+| 1. Regras e registro | Pronta |
+| 2. Endereço no GitHub e dados da equipe | Depende da equipe, abaixo |
+| 3. API: banco, veículos, viagens, posição, acessos, avisos | Pronta no branch |
+| 4. Rastreio: sem sinal, ruas, onde eu estou, vários ônibus | Pronta no branch |
+| 5. Rascunho, "Desfazer" e edição simultânea | Pronta no branch |
+| 6. Viagens feitas, veículos e acessos | Pronta no branch |
+| 7. Cabeçalhos, velocidade e acessibilidade | Pronta no branch |
+| 8. Hospedagem | [Comparada](HOSPEDAGEM.md); falta escolher |
+
+## Depende da equipe
+
+- Aprovar a publicação da demonstração e a entrada das mudanças da API.
+- Trocar o endereço em **About > Website**, no repositório do painel, por <https://jardinahora.github.io/frontend/>. O atual abre um site que não é do projeto.
+- Dados pessoais da equipe em três arquivos do branch `development` e no histórico do Git. A versão nova não os tem. Apagar do histórico reescreve o repositório de todos: a equipe decide.
+- Escolher a hospedagem.
+
+## Falta testar
+
+- Celular de verdade, leitor de tela e tempo de resposta ao toque (INP).
+- Entrada com o Google e avisos no celular, que precisam de chaves reais.
+- O aparelho do ônibus (ESP32) enviando a posição na rua. Ele precisa mandar a hora em UTC.
+
+## API: anotado, não corrigido
+
+- Sair aceita um link simples (`GET /logout`): outro site pode encerrar a sessão de alguém.
+- Pedir outra confirmação de e-mail não tem limite de envios. O link do e-mail leva a `/confirm-email`, tela que o painel novo não tem: hoje, a conta nova é pelo Google.
+- Excluir uma pessoa que tem avisos ou aparelhos registrados falha.
+- A contagem de senhas erradas recomeça se a API reiniciar.
+- A pessoa de `ADMIN_EMAIL` volta a ter acesso de Administração sempre que entra.
+- Spring Boot 3.1.5 é antigo. O Flyway avisa que o PostgreSQL 16 é mais novo do que ele conhece; os testes passam.

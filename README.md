@@ -6,13 +6,16 @@ Demonstração com dados fictícios: <https://jardinahora.github.io/frontend/>.
 
 ## Rodar
 
-Copie `.env-template` para `.env` e preencha `REACT_APP_BACKEND_URL` com o endereço da API, sem barra no fim.
+`npm run dev` espera a API em `http://localhost:8080`. Se ela estiver em outro lugar, copie `.env-template` para `.env` e preencha `REACT_APP_BACKEND_URL`, sem barra no fim. No ar, painel e API ficam no mesmo endereço, e o valor fica vazio.
 
 ```bash
 npm ci
 npm run dev
 npm test
+npm run test:navegador    # precisa do Chromium: npx playwright install chromium
 ```
+
+As regras do projeto estão em [AGENTS.md](AGENTS.md); o que falta, em [docs/PENDENCIAS.md](docs/PENDENCIAS.md); as decisões, em [docs/DECISOES.md](docs/DECISOES.md); onde publicar, em [docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md).
 
 ## Versão completa no computador
 
@@ -41,13 +44,15 @@ docker compose up -d --build    # monta de novo, com a API mais recente
 
 | Tela | Quem usa | Origem dos dados |
 | --- | --- | --- |
-| Rastreio (`/home`; sem login em `/demonstracao`) | Todos | API, `GET /position` |
+| Rastreio (`/home`; sem login em `/demonstracao`) | Todos | API, `GET /position`. Sem sinal, a resposta vem vazia. Quem entrou vê também os outros ônibus, por `/vehicle/all/current-locations` |
 | Horários | Todos | Site do campus, copiado em `src/services/horarios.js`. Ao conferir de novo, mude também a data em `src/components/Fonte.jsx` |
 | Avisos | Todos | API, `/api/notifications`. "Marcar como lido" só é enviado quando a pessoa segue em frente, para dar tempo de desfazer |
 | Histórico de viagens | Todos | API, `/travel/byDateRange` |
 | Relatório, com PDF | Administração | API, `/travel/byDateRange` |
 | Ocorrência | Administração | API, `/special-occurrence`. Muda os horários que todos veem depois de entrar. Precisa da API com essa rota |
-| Veículo e Cadastros | Administração | API |
+| Viagens feitas (`/registrar-viagem`) | Administração | API, `/travel` |
+| Veículo | Administração | API, `/vehicle` |
+| Cadastros | Administração | API, `/user`. Dá e retira acessos |
 
 A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a API.
 
@@ -57,11 +62,13 @@ A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a
 - `src/components/Folha.jsx`: painel com as viagens do dia. No celular, sobe sobre o mapa; no computador, fica ao lado.
 - `src/estilo.css`: todas as cores e medidas, nos temas claro e escuro.
 - `src/services/ficticio.js`: respostas da demonstração.
+- `src/services/gravacao.js` e `rascunho.js`: enviar, desfazer e guardar o que foi digitado.
+- `testes`: casos de uso e telas, no navegador.
 - `src/inventario.test.jsx`: um teste para cada função das telas. Os testes sempre começam em uma terça-feira, por `src/setupTests.js`.
 
 ## Demonstração sem servidor
 
-`sh scripts/demonstracao.sh` gera o painel inteiro com dados fictícios: sem login, API, banco ou cookies. O fundo do mapa vem do OpenStreetMap, que recebe o IP de quem abre. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages` a cada envio ao branch `demonstracao`.
+`sh scripts/demonstracao.sh` gera o painel inteiro com dados fictícios: sem login, API, banco ou cookies. As ruas do mapa vêm do OpenStreetMap, que recebe o IP de quem pede para vê-las. O fluxo `demonstracao.yml` testa, compila e grava o resultado no branch `gh-pages` a cada envio ao branch `demonstracao`.
 
 No Rastreio, fora do horário das viagens, a demonstração oferece "Ver em funcionamento": as telas passam a usar terça-feira, 11:50, e uma faixa avisa. Isso só existe na demonstração (`src/services/relogio.js`).
 
