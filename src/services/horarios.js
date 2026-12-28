@@ -70,12 +70,27 @@ export function canceladasAntes({ dia, hora }, ocorrencias = [], destino) {
     .map((h) => ({ ...h, dia: data })));
 }
 
-// Primeiro horário que ainda não terminou, em até uma semana.
-export function proximoHorario({ dia, hora }, ocorrencias = [], destino) {
+// Quanto falta, em minutos, para uma viagem de hoje começar.
+export const faltam = (inicio, hora) => {
+  const minutos = (texto) => Number(texto.slice(0, 2)) * 60 + Number(texto.slice(3));
+  const total = minutos(inicio) - minutos(hora);
+  const [horas, resto] = [Math.floor(total / 60), total % 60];
+  return `em ${[horas && `${horas} h`, resto && `${resto} min`].filter(Boolean).join(" ")}`;
+};
+
+// O dia inteiro de viagens: do primeiro início ao último fim, com as viagens extras do período.
+export function diaInteiro(ocorrencias = [], de, ate) {
+  const extras = ocorrencias.filter((o) => o.tipo === "ADICIONAR" && o.de <= ate && o.ate >= de);
+  const todas = [...QUADRO, ...extras];
+  return { inicio: todas.map((h) => h.inicio).sort()[0], fim: todas.map((h) => h.fim).sort().at(-1) };
+}
+
+// Primeiro horário que ainda não terminou, em até uma semana. Com `porComecar`, o primeiro que ainda não começou.
+export function proximoHorario({ dia, hora }, ocorrencias = [], destino, porComecar = false) {
   for (let i = 0; i <= 7; i++) {
     const data = somarDias(dia, i);
     const achado = horariosDoDia(data, ocorrencias).find(
-      (h) => !h.cancelado && (!destino || h.destino === destino) && (i > 0 || h.fim > hora)
+      (h) => !h.cancelado && (!destino || h.destino === destino) && (i > 0 || (porComecar ? h.inicio : h.fim) > hora)
     );
     if (achado) return { ...achado, dia: data, agora: i === 0 && achado.inicio <= hora };
   }

@@ -6,7 +6,7 @@ Uma decisão por linha de título, com o motivo. Decisão tomada não se reabre 
 
 **A posição simulada só aparece onde foi pedida.** Sem sinal do ônibus, a API responde vazio (204), e o painel mostra "Sem sinal do ônibus" com os horários. A simulação exige `SIMULATE_POSITION=true` e aparece sempre como simulada. Antes, quem dependia do ônibus podia confiar em uma posição inventada.
 
-**O mapa abre sem as ruas.** As imagens vêm do OpenStreetMap, que recebe o IP da pessoa. O botão "Ruas" explica isso antes. A escolha fica guardada no aparelho e pode ser desfeita. Paradas e ônibus aparecem sempre.
+**O mapa abre com um desenho simples das ruas, guardado no painel.** Foi traçado à mão sobre o OpenStreetMap, com crédito, e fica em `src/services/ruas.js`. Não marca o trajeto do ônibus, que ainda não foi informado. O mapa completo vem do OpenStreetMap, que recebe o IP da pessoa. O botão "Ruas" explica isso antes. A escolha fica guardada no aparelho e pode ser desfeita. Paradas e ônibus aparecem sempre.
 
 **"Onde eu estou" não sai do aparelho.** O navegador informa o lugar só depois do toque, e nenhum pedido o envia. A mais de 3 km do trajeto, o painel diz a distância e não move o mapa.
 
@@ -39,3 +39,7 @@ Uma decisão por linha de título, com o motivo. Decisão tomada não se reabre 
 **A posição diz a própria idade.** Até 30 segundos, o limite da API, é "Ao vivo". Sem sinal, o ônibus sai do mapa e ficam a hora e o lugar da última posição. A idade usa a hora do servidor.
 
 **"Perto" é até um terço da distância entre as paradas.** Muda em `src/services/posicao.js`. A API real não informa o sentido da viagem: sem ele, o painel diz só o lugar.
+
+**"Em 1 h 10 min" conta até o início do horário no quadro.** Não é previsão de chegada do ônibus.
+
+**"Dia inteiro" vai da primeira à última viagem do quadro, com as extras do período.** Hoje, das 07:00 às 22:00. Só aparece ao cancelar.

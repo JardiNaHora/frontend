@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link } from "react-router";
 import { Erro } from "../components/Erro";
@@ -7,7 +7,7 @@ import { Rascunho } from "../components/Rascunho";
 import { Resultado } from "../components/Resultado";
 import { dataCompleta, dataPorExtenso } from "../services/datas";
 import { useGravacao } from "../services/gravacao";
-import { agoraNoCampus, DESTINOS, diaDaSemana, diasUteis, horariosDoDia, problemaDaOcorrencia, somarDias } from "../services/horarios";
+import { agoraNoCampus, DESTINOS, diaInteiro, diaDaSemana, diasUteis, horariosDoDia, problemaDaOcorrencia, somarDias } from "../services/horarios";
 import { apagarOcorrencia, registrarOcorrencia, useOcorrencias } from "../services/ocorrencias";
 import { useRascunho } from "../services/rascunho";
 
@@ -39,6 +39,15 @@ export const Ocorrencia = ({ demonstracao }) => {
   while ([0, 6].includes(diaDaSemana(dia))) dia = somarDias(dia, 1);
   const vale = dados.de && dados.ate && dados.inicio && dados.fim && dia <= dados.ate && !problemaDaOcorrencia(dados);
   if (!vale && dia > (dados.ate || dia)) dia = diasUteis(dia)[0];
+  // Preenche as horas do dia todo. Outro toque devolve as horas de antes.
+  const tudo = diaInteiro(registradas, dados.de, dados.ate);
+  const cheio = dados.inicio === tudo.inicio && dados.fim === tudo.fim;
+  const antes = useRef({ inicio: "", fim: "" });
+  const alternarDia = () => {
+    if (!cheio) antes.current = { inicio: dados.inicio, fim: dados.fim };
+    setErro(null);
+    setDados({ ...dados, ...(cheio ? antes.current : tudo) });
+  };
   const previa = horariosDoDia(dia, vale ? [...registradas, { ...dados, viagens: Number(dados.viagens) }] : registradas);
 
   const registrar = () => {
@@ -103,6 +112,7 @@ export const Ocorrencia = ({ demonstracao }) => {
           <div className="campo"><label htmlFor="ate">Até o dia</label><input type="date" min={dados.de} {...campo("ate")} /></div>
           <div className="campo"><label htmlFor="inicio">Das</label><input type="time" {...campo("inicio")} /></div>
           <div className="campo"><label htmlFor="fim">Às</label><input type="time" {...campo("fim")} /></div>
+          {dados.tipo === "REMOVER" && <button type="button" className="inteiro dia-inteiro" aria-pressed={cheio} onClick={alternarDia}>Dia inteiro, das {tudo.inicio} às {tudo.fim}</button>}
           {dados.tipo === "ADICIONAR" && (
             <>
               <div className="campo"><label htmlFor="destino">Sentido</label><select {...campo("destino")}>{Object.entries(DESTINOS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}</select></div>

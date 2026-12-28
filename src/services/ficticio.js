@@ -1,6 +1,7 @@
 // Respostas da demonstração. Pessoas, veículo e viagens são inventados; nada sai do navegador.
 import { simulate } from "./simulacao";
 import { agoraNoCampus, diaDaSemana, proximoHorario, somarDias } from "./horarios";
+import { horaAtual } from "./relogio";
 import { daApi as paraOPainel } from "./ocorrencias";
 
 const viagensDeExemplo = () => {
@@ -20,16 +21,13 @@ const viagensDeExemplo = () => {
     }));
 };
 
-const avisos = () => {
-  const { dia } = agoraNoCampus();
-  return [
-    ["A Jardineira está chegando", "Ela está perto da estação Virgílio Távora.", 0, false],
-    ["A Jardineira saiu do campus", "Ela está indo para a estação Virgílio Távora.", 0, false],
-    ["A Jardineira chegou ao campus", "Ela está no IFCE Maracanaú.", 1, true],
-  ].map(([title, message, dias, read], i) => ({
-    id: String(i + 1), title, message, read, sendDate: `${somarDias(dia, -dias)}T12:0${i}:00Z`,
+const avisos = () => [
+    ["A Jardineira está chegando", "Ela está perto da estação Virgílio Távora.", 3, false],
+    ["A Jardineira saiu do campus", "Ela está indo para a estação Virgílio Távora.", 9, false],
+    ["A Jardineira chegou ao campus", "Ela está no IFCE Maracanaú.", 1440, true],
+  ].map(([title, message, minutos, read], i) => ({
+    id: String(i + 1), title, message, read, sendDate: new Date(horaAtual().getTime() - minutos * 60000).toISOString(),
   }));
-};
 
 const iso = (texto) => texto.slice(0, 10).split("/").reverse().join("-");
 

@@ -15,6 +15,7 @@ const ESTADOS = {
   "Relatório pronto": ["/relatorio-criar", botao("Buscar viagens")],
   "Viagens feitas, em correção": ["/registrar-viagem", async (page) => { await page.locator("#dia").fill("2026-12-21"); await botao(/^Corrigir/)(page); }],
   "Ocorrência": ["/ocorrencia"],
+  "Ocorrência no dia inteiro": ["/ocorrencia", botao(/^Dia inteiro/)],
   "Veículo apagado": ["/registrar-veiculo", botao(/^Apagar/)],
   "Cadastros, retirar o próprio acesso": ["/gerenciar-cadastro", async (page) => { await page.locator("#email").fill("ana@exemplo.test"); await botao("Buscar cadastro")(page); await botao(/^Retirar/)(page); }],
   "Entrar": [`${PAINEL}/login?error=limite`],

@@ -39,7 +39,7 @@ Das 12 sugestões, seis estão prontas e publicadas na demonstração: servidor 
 Faltam seis:
 
 - **Dependem de regras do responsável:** a faixa de horário ("Das 11:40 às 12:20") e os feriados.
-- **Em protótipo, à espera de aprovação:** a viagem seguinte, o botão "Dia inteiro", a hora dos avisos e o desenho das ruas.
+- **No branch `claude/project-thread-koj9ab`, com o protótipo aprovado:** a viagem seguinte, o botão "Dia inteiro", a hora dos avisos e o desenho das ruas. Falta juntar e publicar.
 
 Anotado, não corrigido: quando o servidor volta e a sessão acabou, o painel leva à entrada sem a pessoa tocar em nada. Na véspera de um dia todo cancelado, o cartão mostra a viagem seguinte, mas não diz que o dia foi cancelado.
 
