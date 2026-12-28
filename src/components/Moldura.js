@@ -24,6 +24,7 @@ const Item = ({ para, nome, Icone, naoLidas }) => (
 );
 
 const TELAS = [...PRINCIPAIS, ...OUTRAS, ...ADMINISTRACAO, { para: "/mais", nome: "Mais" }];
+const DENTRO_DE_MAIS = [...OUTRAS, ...ADMINISTRACAO].map((tela) => tela.para);
 const ehAdministracao = (caminho) => ADMINISTRACAO.some((tela) => tela.para === caminho);
 
 export const Moldura = ({ publica, demonstracao, children }) => {
@@ -118,7 +119,13 @@ export const Moldura = ({ publica, demonstracao, children }) => {
               {admin && ADMINISTRACAO.map((tela) => <Item key={tela.para} {...tela} />)}
               {!demonstracao && <a href={endereco("/logout")}><SairIcon aria-hidden="true" /><span>Sair</span></a>}
             </div>
-            <div className="so-estreita"><Item para="/mais" nome="Mais" Icone={MaisIcon} /></div>
+            <div className="so-estreita">
+              {DENTRO_DE_MAIS.includes(pathname) ? (
+                <Link to="/mais" className="active" aria-current="true"><MaisIcon aria-hidden="true" /><span>Mais</span></Link>
+              ) : (
+                <Item para="/mais" nome="Mais" Icone={MaisIcon} />
+              )}
+            </div>
           </nav>
         )}
       </header>

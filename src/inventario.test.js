@@ -755,3 +755,86 @@ describe("desfazer", () => {
     expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
   });
 });
+
+describe("menu, mapa e lista de ocorrências", () => {
+  const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
+  const mais = () => screen.getAllByRole("link", { name: "Mais" })[0];
+  test.each(["/historico-viagens", "/relatorio-criar", "/ocorrencia", "/registrar-veiculo", "/gerenciar-cadastro"])("%s destaca Mais", async (caminho) => {
+    abrir(caminho);
+    await screen.findByRole("heading", { level: 1 });
+    expect(mais()).toHaveClass("active");
+    expect(mais()).toHaveAttribute("aria-current", "true");
+    expect(mais()).toHaveAttribute("href", "/mais");
+  });
+  test("Mais só fica marcado como a página atual na própria tela", async () => {
+    const um = abrir("/mais");
+    await screen.findByRole("heading", { name: "Mais" });
+    expect(mais()).toHaveAttribute("aria-current", "page");
+    um.unmount();
+    abrir("/viagens");
+    await screen.findByRole("heading", { name: "Horários" });
+    expect(mais()).not.toHaveClass("active");
+    expect(mais()).not.toHaveAttribute("aria-current");
+  });
+  test("fundo do mapa que não carrega é explicado, e dá para tentar de novo", async () => {
+    irPara(EM_VIAGEM);
+    const { container } = abrir("/home");
+    await screen.findByText(/(Indo|Voltando) para/);
+    const pedaco = await waitFor(() => { const img = container.querySelector(".leaflet-tile"); expect(img).not.toBeNull(); return img; });
+    expect(screen.queryByText(/O fundo do mapa não carregou/)).toBeNull();
+    fireEvent.error(pedaco);
+    expect(await screen.findByRole("alert")).toHaveTextContent("O fundo do mapa não carregou. As paradas continuam no lugar certo.");
+    fireEvent.click(botao("Tentar de novo"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Tentando de novo…");
+    fireEvent.load(await waitFor(() => { const img = container.querySelector(".leaflet-tile"); expect(img).not.toBeNull(); return img; }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+  test("servidor que para de responder: a posição é a última recebida", async () => {
+    let ligado = true;
+    irPara(EM_VIAGEM);
+    servidor({ "/position": () => (ligado ? { lat: -3.87, lng: -38.615, destination: "METRO", simulated: true } : falha()()) });
+    abrir("/home");
+    await screen.findByText("Indo para o metrô");
+    expect(screen.queryByText("O mapa mostra a última posição recebida.")).toBeNull();
+    ligado = false;
+    expect(await screen.findByText("O mapa mostra a última posição recebida.", {}, { timeout: 3500 })).toBeInTheDocument();
+  });
+
+  const registrar = (das, as, motivo) => {
+    mudar("Das", das); mudar("Às", as); mudar("Motivo", motivo);
+    fireEvent.click(botao("Registrar ocorrência"));
+  };
+  const lista = () => within(screen.getByRole("region", { name: "Ocorrências registradas" })).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  test("lista, apaga qualquer uma e desfaz no mesmo lugar", async () => {
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    expect(screen.queryByText("Ocorrências registradas")).toBeNull();
+    registrar("07:00", "08:00", "Primeira");
+    fireEvent.click(screen.getByLabelText("Acrescentar viagens"));
+    mudar("Do dia", "2026-12-23"); mudar("Até o dia", "2026-12-24"); mudar("Número de viagens", "2");
+    registrar("10:00", "10:30", "Segunda");
+    const duas = ["Cancela viagens das 07:00 às 08:00", "Acrescenta 2 viagens para o metrô, das 10:00 às 10:30"];
+    expect(lista()).toEqual(duas);
+    expect(screen.getByText("23/12/2026 a 24/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Motivo: Primeira")).toBeInTheDocument();
+    fireEvent.click(botao(/Apagar.*Cancela/));
+    expect(lista()).toEqual([duas[1]]);
+    expect(screen.getByText("Ocorrência apagada.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+    expect(screen.queryByText("Cancelado")).toBeNull();
+    fireEvent.click(botao("Desfazer"));
+    expect(lista()).toEqual(duas);
+    expect(screen.getByText("Cancelado")).toBeInTheDocument();
+    fireEvent.click(botao(/Apagar.*Cancela/));
+    fireEvent.click(botao(/Apagar.*Acrescenta/));
+    expect(screen.queryByText("Ocorrências registradas")).toBeNull();
+  });
+  test("o último dia acompanha o primeiro", async () => {
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    mudar("Do dia", "2026-12-28");
+    expect(screen.getByLabelText("Até o dia")).toHaveValue("2026-12-28");
+    mudar("Até o dia", "2026-12-30"); mudar("Do dia", "2026-12-29");
+    expect(screen.getByLabelText("Até o dia")).toHaveValue("2026-12-30");
+  });
+});
