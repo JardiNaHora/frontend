@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useSelector } from "react-redux";
+import { Erro } from "../components/Erro";
 import { Fonte } from "../components/Fonte";
 import { dataCurta, dataPorExtenso, diaCurto } from "../services/datas";
 import { agoraNoCampus, DESTINOS, diaDaSemana, diasUteis, horariosDoDia, proximoHorario, somarDias } from "../services/horarios";
+import { useOcorrencias } from "../services/ocorrencias";
 
 const ESPACO = 16;
 
 export const Horarios = () => {
-  const ocorrencias = useSelector((state) => state.ocorrencias);
+  const { ocorrencias, falhou, carregar } = useOcorrencias();
   const agora = agoraNoCampus();
   const semanaAtual = diasUteis(agora.dia);
   const inicial = semanaAtual.includes(agora.dia) ? agora.dia : semanaAtual[0];
@@ -85,6 +86,7 @@ export const Horarios = () => {
           <button type="button" onClick={() => setDia(somarDias(dia, 7))}>Próxima semana</button>
         </div>
       </div>
+      {falhou && <Erro texto="Não foi possível conferir se há viagens canceladas ou extras." repetir={carregar} />}
       <fieldset className="dias">
         <legend className="oculto">Dia da semana</legend>
         {semana.map((d) => (

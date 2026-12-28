@@ -24,7 +24,7 @@ export default function App({ demonstracao }) {
         <Route path="/historico-viagens" element={<Historico />} />
         <Route path="/mais" element={<Mais demonstracao={demonstracao} />} />
         <Route path="/relatorio-criar" element={<Relatorio />} />
-        <Route path="/ocorrencia" element={<Ocorrencia />} />
+        <Route path="/ocorrencia" element={<Ocorrencia demonstracao={demonstracao} />} />
         <Route path="/registrar-veiculo" element={<Veiculo />} />
         <Route path="/gerenciar-cadastro" element={<Cadastros />} />
       </Route>

@@ -31,6 +31,8 @@ const iso = (texto) => texto.slice(0, 10).split("/").reverse().join("-");
 
 export function respostasFicticias() {
   const lista = avisos();
+  const ocorrencias = [];
+  let numero = 0;
   const rotas = [
     ["get", /^\/home\/auth$/, () => ({ isAuthenticated: true, username: "ana@exemplo.test", roles: [{ authority: "USER" }, { authority: "ADMIN" }] })],
     ["get", /^\/position$/, () => simulate(Date.now())],
@@ -40,6 +42,15 @@ export function respostasFicticias() {
     ["get", /byDateRange$/, ({ params }) =>
       viagens().filter((v) => v.date.slice(0, 10) >= iso(params.startDate) && v.date.slice(0, 10) <= iso(params.endDate))],
     ["get", /check-register\/(.+)$/, (_, [, email]) => (email === "rita@exemplo.test" ? { username: email } : null)],
+    ["get", /^\/special-occurrence$/, () => [...ocorrencias]],
+    ["post", /^\/special-occurrence$/, ({ data }) => {
+      numero += 1;
+      const nova = { createdAt: `${new Date().toISOString().slice(0, -1)}${String(numero).padStart(3, "0")}Z`, ...JSON.parse(data), id: String(numero) };
+      ocorrencias.push(nova);
+      ocorrencias.sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+      return nova;
+    }],
+    ["delete", /^\/special-occurrence\/(.+)$/, (_, [, id]) => { ocorrencias.splice(0, ocorrencias.length, ...ocorrencias.filter((o) => o.id !== id)); }],
     ["post", /^\/(vehicle|user\/.+)$/, () => ({})],
   ];
   return async (config) => {
