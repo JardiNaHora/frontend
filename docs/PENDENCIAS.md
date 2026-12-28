@@ -15,6 +15,17 @@ Branch de trabalho `claude/peaceful-johnson-4d5tru`, no painel e na API. Nada pu
 | 7. Cabeçalhos, velocidade e acessibilidade | Pronta no branch |
 | 8. Hospedagem | [Comparada](HOSPEDAGEM.md); falta escolher |
 
+Revisão feita em 28/12/2026 por um agente que só lê: oito defeitos, todos corrigidos, com testes no painel e na API.
+
+| Conferência de 28/12/2026 | Resultado |
+| --- | --- |
+| Painel, `npm test` | 160 passaram |
+| Painel, `npm run test:navegador` | 70 passaram |
+| API, `mvn test` | 88 passaram, em dois fusos |
+| API, `banco/testar.sh` | 6 passaram |
+| Painel, API e PostgreSQL juntos, no computador de teste | 40 passaram |
+| Velocidade em celular simulado, com rede e processador lentos | LCP 1,97 s, CLS 0,089 (no ar: 1,74 a 2,07 s e 0,152) |
+
 ## Depende da equipe
 
 - Aprovar a publicação da demonstração e a entrada das mudanças da API.
