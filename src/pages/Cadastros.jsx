@@ -45,7 +45,7 @@ export const Cadastros = () => {
       <div className="dupla">
       <form id="buscar" onSubmit={enviarBusca} className="cartao">
         <div className="campo"><label htmlFor="email">E-mail</label><input id="email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-        {process.env.REACT_APP_DEMO === "true" && <small>Na demonstração, experimente rita@exemplo.test.</small>}
+        {import.meta.env.REACT_APP_DEMO === "true" && <small>Na demonstração, experimente rita@exemplo.test.</small>}
         <button className="principal">Buscar cadastro</button>
       </form>
       {pessoa && (

@@ -1,5 +1,4 @@
 // Comportamento de cada função do painel, tela por tela.
-import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -12,12 +11,12 @@ import { respostasFicticias } from "./services/ficticio";
 import { criarStore } from "./store";
 
 // O navegador de teste não desenha SVG: sem isto, o Leaflet não aceita as paradas.
-jest.mock("leaflet", () => {
+vi.mock("leaflet", () => {
   global.SVGSVGElement.prototype.createSVGRect = () => ({});
-  return jest.requireActual("leaflet");
+  return vi.importActual("leaflet");
 });
-jest.mock("pdfmake/build/pdfmake", () => ({ __esModule: true, default: { createPdf: jest.fn() } }));
-jest.mock("pdfmake/build/vfs_fonts", () => ({ __esModule: true, default: { pdfMake: { vfs: {} } } }));
+vi.mock("pdfmake/build/pdfmake", () => ({ __esModule: true, default: { createPdf: vi.fn() } }));
+vi.mock("pdfmake/build/vfs_fonts", () => ({ __esModule: true, default: { "Roboto-Regular.ttf": "" } }));
 
 const ADMIN = { isAuthenticated: true, username: "ana@exemplo.test", roles: [{ authority: "USER" }, { authority: "ADMIN" }] };
 const PASSAGEIRO = { isAuthenticated: true, username: "leo@exemplo.test", roles: [{ authority: "USER" }] };
@@ -41,7 +40,7 @@ const abrir = (caminho, props = {}) =>
 const mudar = (rotulo, value) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
 const botao = (name) => screen.getByRole("button", { name });
 const sairDaAba = () => {
-  const aba = jest.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const aba = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
   aba.mockRestore();
 };
@@ -192,7 +191,7 @@ describe("rastreio", () => {
     expect(container.querySelector(".onibus")).toBeNull();
   });
   test("com a página escondida, não pede a posição", async () => {
-    const escondida = jest.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const escondida = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     abrir("/home");
     await screen.findByText("Procurando a Jardineira");
     expect(pedidos.some((p) => p.url === "/position")).toBe(false);
@@ -347,7 +346,7 @@ describe("histórico", () => {
 
 describe("relatório", () => {
   test("período, resultado, observação e PDF", async () => {
-    const download = jest.fn();
+    const download = vi.fn();
     pdfMake.createPdf.mockReturnValue({ download });
     abrir("/relatorio-criar");
     expect(await screen.findByLabelText("De")).toHaveValue("2026-12-15");

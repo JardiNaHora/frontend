@@ -6,7 +6,7 @@ export async function baixarRelatorio({ de, ate, autor, observacao, viagens }) {
     import("pdfmake/build/pdfmake"),
     import("pdfmake/build/vfs_fonts"),
   ]);
-  pdfMake.vfs = fontes.pdfMake.vfs;
+  pdfMake.vfs = fontes;
   const total = somar(viagens);
   const periodo = `${dataCompleta(de)} a ${dataCompleta(ate)}`;
   pdfMake

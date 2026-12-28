@@ -1,6 +1,6 @@
 # JardiNaHora: painel
 
-Mostra onde está a Jardineira, o ônibus entre o IFCE Maracanaú e a estação de metrô Virgílio Távora. React, Redux e Leaflet.
+Mostra onde está a Jardineira, o ônibus entre o IFCE Maracanaú e a estação de metrô Virgílio Távora. React, Redux, Leaflet e Vite.
 
 Demonstração com dados fictícios: <https://jardinahora.github.io/frontend/>.
 
@@ -11,7 +11,7 @@ Copie `.env-template` para `.env` e preencha `REACT_APP_BACKEND_URL` com o ender
 ```bash
 npm ci
 npm run dev
-npm test -- --watchAll=false
+npm test
 ```
 
 ## Telas
@@ -30,11 +30,11 @@ A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a
 
 ## Organização
 
-- `src/pages`: uma tela por arquivo. `src/components/Moldura.js`: menu, sessão e foco ao trocar de tela.
-- `src/components/Folha.js`: painel com as viagens do dia. No celular, sobe sobre o mapa; no computador, fica ao lado.
+- `src/pages`: uma tela por arquivo. `src/components/Moldura.jsx`: menu, sessão e foco ao trocar de tela.
+- `src/components/Folha.jsx`: painel com as viagens do dia. No celular, sobe sobre o mapa; no computador, fica ao lado.
 - `src/estilo.css`: todas as cores e medidas, nos temas claro e escuro.
 - `src/services/ficticio.js`: respostas da demonstração.
-- `src/inventario.test.js`: um teste para cada função das telas. Os testes sempre começam em uma terça-feira, por `src/setupTests.js`.
+- `src/inventario.test.jsx`: um teste para cada função das telas. Os testes sempre começam em uma terça-feira, por `src/setupTests.js`.
 
 ## Demonstração sem servidor
 

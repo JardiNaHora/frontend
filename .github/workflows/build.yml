@@ -14,5 +14,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # O código tem avisos antigos; CI=false evita que virem erro.
-      - run: CI=false npm run build
+      - run: npm run build
