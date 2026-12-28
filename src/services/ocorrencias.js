@@ -5,7 +5,7 @@ import api from "./api";
 
 const CAMINHO = "/special-occurrence";
 
-const daApi = (o) => ({
+export const daApi = (o) => ({
   id: o.id, tipo: o.type === "ADD" ? "ADICIONAR" : "REMOVER", de: o.startDate, ate: o.endDate, inicio: o.startTime, fim: o.endTime,
   destino: o.destination, viagens: o.numberOfTrips, motivo: o.reason, criada: o.createdAt,
 });

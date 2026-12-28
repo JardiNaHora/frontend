@@ -1,6 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
+import { esquecerRascunhos } from "../services/local";
 import { ADMINISTRACAO, endereco, OUTRAS } from "../components/telas";
 
 const Lista = ({ telas }) => (
@@ -18,7 +19,7 @@ export const Mais = ({ demonstracao }) => {
       <h1>Mais</h1>
       <Lista telas={OUTRAS} />
       {admin && <><h2>Administração</h2><Lista telas={ADMINISTRACAO} /></>}
-      {!demonstracao && <p>Você entrou como {nome}. <a href={endereco("/logout")}>Sair</a></p>}
+      {!demonstracao && <p>Você entrou como {nome}. <a href={endereco("/logout")} onClick={esquecerRascunhos}>Sair</a></p>}
     </>
   );
 };

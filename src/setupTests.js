@@ -5,4 +5,4 @@ import { irPara, TERCA } from "./dataDosTestes";
 
 expect.extend(conferencias);
 irPara(TERCA);
-beforeEach(() => irPara(TERCA));
+beforeEach(() => { irPara(TERCA); localStorage.clear(); });

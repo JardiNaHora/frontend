@@ -1,7 +1,7 @@
 // Comportamento de cada função do painel, tela por tela.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter } from "react-router";
 import pdfMake from "pdfmake/build/pdfmake";
 import App from "./App";
 import { irPara, SABADO, TERCA } from "./dataDosTestes";
@@ -98,6 +98,9 @@ describe("rastreio", () => {
     expect(nomes).toEqual(["IFCE Maracanaú", "Estação Virgílio Távora"]);
     expect(botao("Aproximar")).toBeInTheDocument();
     expect(botao("Afastar")).toBeInTheDocument();
+    expect(container.querySelector(".leaflet-tile")).toBeNull();
+    fireEvent.click(botao("Mostrar as ruas"));
+    expect(container.querySelector(".leaflet-tile")).not.toBeNull();
     expect(screen.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
     expect(screen.getByRole("link", { name: "Política de privacidade" })).toBeInTheDocument();
     expect(screen.getByText(/recebe o seu endereço IP/)).toBeInTheDocument();
@@ -444,11 +447,11 @@ describe("veículo", () => {
     preencher();
     fireEvent.click(botao("Registrar veículo"));
     expect(await screen.findByText("Jardineira 2 foi registrado.")).toHaveAttribute("role", "status");
-    expect(JSON.parse(pedidos.find((p) => p.url === "/vehicle").data)).toEqual({ name: "Jardineira 2", type: "Ônibus", plate: "ABC1D23", passengers: 35 });
+    expect(JSON.parse(pedidos.find((p) => p.method === "post").data)).toEqual({ name: "Jardineira 2", type: "Ônibus", plate: "ABC1D23", passengers: 35 });
     expect(screen.getByLabelText("Nome")).toHaveValue("");
   });
   test("se falha, os dados continuam", async () => {
-    servidor({ "/vehicle": falha(500) });
+    servidor({ "/vehicle": ({ method }) => (method === "post" ? falha(500)() : { content: [] }) });
     abrir("/registrar-veiculo");
     await screen.findByLabelText("Nome");
     preencher();
@@ -489,7 +492,7 @@ describe("cadastros", () => {
 });
 
 describe("menu, perfis e estados", () => {
-  const TELAS = [["Rastreio", null], ["Horários", "Horários"], [/^Avisos/, "Avisos"], ["Histórico de viagens", "Histórico de viagens"], ["Relatório", "Relatório de viagens"], ["Ocorrência", "Registrar ocorrência"], ["Veículo", "Registrar veículo"], ["Cadastros", "Cadastros"], ["Mais", "Mais"]];
+  const TELAS = [["Rastreio", null], ["Horários", "Horários"], [/^Avisos/, "Avisos"], ["Histórico de viagens", "Histórico de viagens"], ["Relatório", "Relatório de viagens"], ["Viagens feitas", "Registrar viagens"], ["Ocorrência", "Registrar ocorrência"], ["Veículo", "Registrar veículo"], ["Cadastros", "Cadastros"], ["Mais", "Mais"]];
   test("administração chega a todas as telas pelo menu, com foco e título", async () => {
     abrir("/home");
     const menu = await screen.findByRole("navigation", { name: "Telas" });
@@ -515,12 +518,12 @@ describe("menu, perfis e estados", () => {
     expect(await within(outro).findByRole("link", { name: "Histórico de viagens" })).toBeInTheDocument();
     expect(screen.queryByText("Administração")).toBeNull();
   });
-  test.each(["/relatorio-criar", "/ocorrencia", "/registrar-veiculo", "/gerenciar-cadastro"])("passageiro não abre %s", async (caminho) => {
+  test.each(["/relatorio-criar", "/registrar-viagem", "/ocorrencia", "/registrar-veiculo", "/gerenciar-cadastro"])("passageiro não abre %s", async (caminho) => {
     servidor({ "/home/auth": () => PASSAGEIRO });
     abrir(caminho);
     expect(await screen.findByRole("alert")).toHaveTextContent("Só a administração abre esta tela.");
     expect(within(screen.getByRole("main")).queryByRole("heading", { level: 1 })).toBeNull();
-    for (const nome of ["Relatório", "Ocorrência", "Veículo", "Cadastros"]) expect(screen.queryByRole("link", { name: nome })).toBeNull();
+    for (const nome of ["Relatório", "Viagens feitas", "Ocorrência", "Veículo", "Cadastros"]) expect(screen.queryByRole("link", { name: nome })).toBeNull();
   });
   test.each(["/viagens", "/notificacoes", "/historico-viagens"])("passageiro abre %s", async (caminho) => {
     servidor({ "/home/auth": () => PASSAGEIRO });
@@ -564,9 +567,10 @@ describe("tentar de novo", () => {
   const VIAGEM = [{ id: 1, date: "2026-12-21T12:00:00Z", driver: "Ana", vehicle: "J1", numberOfTrips: 2, distanceTraveled: 4 }];
   const VAZIO = { content: [], totalPages: 0 };
   // Falha enquanto `ligado` é falso. Conta os pedidos.
-  const instavel = (caminho, resposta) => {
+  const instavel = (caminho, resposta, metodo) => {
     const estado = { ligado: false, pedidos: 0 };
-    servidor({ [caminho]: () => { estado.pedidos += 1; return estado.ligado ? resposta : falha(500)(); } });
+    const ficticias = respostasFicticias();
+    servidor({ [caminho]: async (config) => { if (metodo && config.method !== metodo) return (await ficticias(config)).data; estado.pedidos += 1; return estado.ligado ? resposta : falha(500)(); } });
     return estado;
   };
   const repetir = async (estado) => {
@@ -630,7 +634,7 @@ describe("tentar de novo", () => {
     await repetir(pdf);
   });
   test("veículo: usa os dados da tela e não envia formulário incompleto", async () => {
-    const estado = instavel("/vehicle", {});
+    const estado = instavel("/vehicle", {}, "post");
     abrir("/registrar-veiculo");
     await screen.findByLabelText("Nome");
     mudar("Nome", "J2"); mudar(/Tipo/, "Ônibus"); mudar("Placa", "ABC1D23"); mudar(/Lugares/, "35");
@@ -642,7 +646,7 @@ describe("tentar de novo", () => {
     mudar("Placa", "XYZ9Z99");
     await repetir(estado);
     expect(screen.getByText("J2 foi registrado.")).toBeInTheDocument();
-    expect(JSON.parse(pedidos[pedidos.length - 1].data).plate).toBe("XYZ9Z99");
+    expect(JSON.parse(pedidos.filter((p) => p.method === "post").pop().data).plate).toBe("XYZ9Z99");
   });
   test("cadastros: buscar e dar acesso; pessoa não encontrada não tem o botão", async () => {
     const busca = instavel("/api/check-register", { username: "rita@exemplo.test" });
@@ -765,7 +769,7 @@ describe("desfazer", () => {
 describe("menu, mapa e lista de ocorrências", () => {
   const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
   const mais = () => screen.getAllByRole("link", { name: "Mais" })[0];
-  test.each(["/historico-viagens", "/relatorio-criar", "/ocorrencia", "/registrar-veiculo", "/gerenciar-cadastro"])("%s destaca Mais", async (caminho) => {
+  test.each(["/historico-viagens", "/relatorio-criar", "/registrar-viagem", "/ocorrencia", "/registrar-veiculo", "/gerenciar-cadastro"])("%s destaca Mais", async (caminho) => {
     abrir(caminho);
     await screen.findByRole("heading", { level: 1 });
     expect(mais()).toHaveClass("active");
@@ -786,6 +790,7 @@ describe("menu, mapa e lista de ocorrências", () => {
     irPara(EM_VIAGEM);
     const { container } = abrir("/home");
     await screen.findByText(/(Indo|Voltando) para/);
+    fireEvent.click(botao("Mostrar as ruas"));
     const pedaco = await waitFor(() => { const img = container.querySelector(".leaflet-tile"); expect(img).not.toBeNull(); return img; });
     expect(screen.queryByText(/O fundo do mapa não carregou/)).toBeNull();
     fireEvent.error(pedaco);
@@ -977,4 +982,365 @@ describe("ocorrências na API", () => {
     abrir("/ocorrencia", { demonstracao: true });
     expect(await screen.findByText("Na demonstração, vale só até recarregar a página.")).toBeInTheDocument();
   });
+});
+
+describe("no celular", () => {
+  test("o aviso das ruas não cobre o mapa: só abre com o toque", async () => {
+    vi.stubGlobal("matchMedia", (query) => ({ matches: !/min-width/.test(query), addEventListener() {}, removeEventListener() {} }));
+    const { container } = abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    expect(screen.queryByText(/recebe o seu IP/)).toBeNull();
+    fireEvent.click(botao("Ruas"));
+    expect(screen.getByText(/recebe o seu IP/)).toBeInTheDocument();
+    expect(container.querySelector(".leaflet-tile")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("sem sinal, ruas e onde eu estou", () => {
+  const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
+  test("sem sinal durante a viagem: diz isso, mostra os horários e não inventa posição", async () => {
+    irPara(EM_VIAGEM);
+    servidor({ "/position": () => "" });
+    const { container } = abrir("/home");
+    expect(await screen.findByText("Sem sinal do ônibus")).toBeInTheDocument();
+    expect(screen.getByText(/a posição não está chegando\. Siga os horários\./)).toBeInTheDocument();
+    expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora/);
+    expect(container.querySelector(".onibus")).toBeNull();
+  });
+  test("sem sinal fora do horário é só falta de viagem", async () => {
+    servidor({ "/position": () => "" });
+    abrir("/home");
+    expect(await screen.findByText("Sem viagem agora")).toBeInTheDocument();
+    expect(screen.queryByText(/não está chegando/)).toBeNull();
+  });
+  test("o sinal que se perde tira o ônibus do mapa, e volta com ele", async () => {
+    irPara(EM_VIAGEM);
+    let resposta = { lat: -3.87, lng: -38.615, destination: null, simulated: false };
+    servidor({ "/position": () => resposta });
+    const { container } = abrir("/home");
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(1));
+    resposta = "";
+    expect(await screen.findByText("Sem sinal do ônibus", {}, { timeout: 3500 })).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelector(".onibus")).toBeNull());
+  });
+  test("as ruas só vêm depois do aviso, e a escolha fica guardada até a pessoa mudar", async () => {
+    const um = abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    // Tela larga: o aviso já está aberto. O botão fecha e abre.
+    expect(botao("Ruas")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(botao("Ruas"));
+    expect(screen.queryByRole("button", { name: "Mostrar as ruas" })).toBeNull();
+    fireEvent.click(botao("Ruas"));
+    expect(screen.getByText("As imagens das ruas vêm do OpenStreetMap, que recebe o seu IP.")).toBeInTheDocument();
+    expect(um.container.querySelector(".leaflet-tile")).toBeNull();
+    fireEvent.click(botao("Mostrar as ruas"));
+    expect(screen.queryByRole("button", { name: "Mostrar as ruas" })).toBeNull();
+    expect(botao("Ruas")).toHaveFocus();
+    expect(botao("Ruas")).toHaveAttribute("aria-pressed", "true");
+    um.unmount();
+    const dois = abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    expect(dois.container.querySelector(".leaflet-tile")).not.toBeNull();
+    fireEvent.click(botao("Ruas"));
+    expect(dois.container.querySelector(".leaflet-tile")).toBeNull();
+    expect(localStorage).toHaveLength(0);
+  });
+
+  const lugar = (responder) => {
+    const pedir = vi.fn(responder);
+    Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition: pedir }, configurable: true });
+    return pedir;
+  };
+  afterEach(() => { delete navigator.geolocation; });
+  const EU = "Mostrar onde eu estou";
+  test("onde eu estou: só depois do toque, aparece, some e não vai para o servidor", async () => {
+    const pedir = lugar((certo) => certo({ coords: { latitude: -3.8691, longitude: -38.6123 } }));
+    abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    expect(pedir).not.toHaveBeenCalled();
+    fireEvent.click(botao(EU));
+    expect(screen.getByText("Você está no mapa. Sua posição fica só neste aparelho.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("Você")).toBeInTheDocument();
+    expect(botao(EU)).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(botao(EU));
+    await waitFor(() => expect(screen.queryByText("Você")).toBeNull());
+    expect(botao(EU)).toHaveAttribute("aria-pressed", "false");
+    expect(JSON.stringify(pedidos.map((p) => [p.url, p.params, p.data]))).not.toMatch(/8691|6123/);
+  });
+  test("onde eu estou: longe, sem permissão e sem resposta", async () => {
+    lugar((certo) => certo({ coords: { latitude: -3.7315, longitude: -38.5267 } }));
+    abrir("/home");
+    await screen.findByText("Sem viagem agora");
+    fireEvent.click(botao(EU));
+    expect(screen.getByText(/^Você está a 1\d km do trajeto, fora deste mapa\.$/)).toBeInTheDocument();
+    fireEvent.click(botao(EU));
+    lugar((_, errado) => errado({ code: 1 }));
+    fireEvent.click(botao(EU));
+    expect(screen.getByText(/O navegador não deixou ver onde você está/)).toBeInTheDocument();
+    lugar((_, errado) => errado({ code: 3 }));
+    fireEvent.click(botao(EU));
+    expect(screen.getByText("Não foi possível achar onde você está. Tente de novo.")).toBeInTheDocument();
+  });
+
+  const FROTA = [
+    { vehicleId: "a", vehicleName: "Jardineira 1", vehiclePlate: "AAA0A00", latitude: -3.87, longitude: -38.615, status: "online", secondsSinceLastUpdate: 3 },
+    { vehicleId: "b", vehicleName: "Jardineira 2", vehiclePlate: "BBB0B00", latitude: -3.868, longitude: -38.618, status: "online", secondsSinceLastUpdate: 5 },
+    { vehicleId: "c", vehicleName: "Jardineira 3", vehiclePlate: null, latitude: -3.868, longitude: -38.618, status: "offline", secondsSinceLastUpdate: 7200 },
+  ];
+  test("vários veículos: cada um no mapa uma vez, com placa e situação", async () => {
+    servidor({ "/position": () => ({ lat: -3.87, lng: -38.615, simulated: false, vehicleId: "a" }), "/vehicle/all/current-locations": () => FROTA });
+    const { container } = abrir("/home");
+    const lista = await screen.findByRole("region", { name: "Ônibus" });
+    expect(within(lista).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Jardineira 1, placa AAA0A00: enviando a posição", "Jardineira 2, placa BBB0B00: enviando a posição", "Jardineira 3: sem sinal há 2 h",
+    ]);
+    await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(2));
+  });
+  test("a página sem login não pede a lista de veículos", async () => {
+    abrir("/demonstracao");
+    await screen.findByText("Sem viagem agora");
+    expect(pedidos.some((p) => p.url.startsWith("/vehicle"))).toBe(false);
+  });
+});
+
+describe("rascunhos", () => {
+  const abrirOcorrencia = async () => { const tela = abrir("/ocorrencia"); await screen.findByLabelText("Do dia"); return tela; };
+  test("o que foi digitado volta depois de sair da tela, e dá para descartar e voltar atrás", async () => {
+    const um = await abrirOcorrencia();
+    expect(localStorage).toHaveLength(0);
+    mudar("Das", "11:00"); mudar("Motivo", "Greve");
+    expect(screen.getByText(/Rascunho guardado neste aparelho às 10:3\d\./)).toBeInTheDocument();
+    um.unmount();
+    await abrirOcorrencia();
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Greve");
+    expect(screen.getByLabelText("Das")).toHaveValue("11:00");
+    expect(screen.getByText(/Você tinha um rascunho/)).toHaveAttribute("role", "status");
+    fireEvent.click(botao("Descartar"));
+    expect(screen.getByLabelText("Motivo")).toHaveValue("");
+    expect(localStorage).toHaveLength(0);
+    fireEvent.click(botao("Trazer de volta"));
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Greve");
+  });
+  test("enviado, o rascunho some; com falha, fica", async () => {
+    servidor({ "/special-occurrence": ({ method }) => (method === "post" ? falha(500)() : []) });
+    const um = await abrirOcorrencia();
+    mudar("Das", "11:00"); mudar("Às", "12:00"); mudar("Motivo", "Greve");
+    fireEvent.click(botao("Registrar ocorrência"));
+    await screen.findByRole("alert");
+    expect(localStorage).toHaveLength(1);
+    um.unmount();
+    servidor();
+    await abrirOcorrencia();
+    fireEvent.click(botao("Registrar ocorrência"));
+    await screen.findByText(/Ocorrência registrada\./);
+    expect(localStorage).toHaveLength(0);
+  });
+  test("outra pessoa no mesmo aparelho não vê o rascunho, e sair apaga", async () => {
+    const um = await abrirOcorrencia();
+    mudar("Motivo", "Greve");
+    um.unmount();
+    servidor({ "/home/auth": () => ({ ...ADMIN, username: "bia@exemplo.test" }) });
+    const dois = await abrirOcorrencia();
+    expect(screen.getByLabelText("Motivo")).toHaveValue("");
+    expect(localStorage).toHaveLength(0);
+    mudar("Motivo", "Outro");
+    expect(localStorage).toHaveLength(1);
+    const sair = screen.getByRole("link", { name: "Sair" });
+    sair.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(sair);
+    expect(localStorage).toHaveLength(0);
+    dois.unmount();
+  });
+  test("sem armazenamento, a tela funciona e avisa", async () => {
+    const cheio = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("cheio"); });
+    await abrirOcorrencia();
+    mudar("Motivo", "Greve");
+    expect(screen.getByText("Este navegador não guarda rascunhos. Envie antes de sair da tela.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Greve");
+    cheio.mockRestore();
+  });
+  test("sem internet, a falha diz isso", async () => {
+    const rede = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    servidor({ "/special-occurrence": ({ method }) => (method === "post" ? falha()() : []) });
+    await abrirOcorrencia();
+    mudar("Das", "11:00"); mudar("Às", "12:00"); mudar("Motivo", "Greve");
+    fireEvent.click(botao("Registrar ocorrência"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sem internet. Não foi possível registrar a ocorrência.");
+    rede.mockRestore();
+  });
+});
+
+describe("corrigir e apagar veículos", () => {
+  const abrirVeiculos = async () => { abrir("/registrar-veiculo"); return screen.findByRole("heading", { name: "Jardineira 1" }); };
+  const nomes = () => within(screen.getByRole("region", { name: "Veículos registrados" })).queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  test("registra, desfaz, apaga e desfaz", async () => {
+    await abrirVeiculos();
+    mudar("Nome", "Jardineira 3"); mudar(/Tipo/, "Ônibus"); mudar("Placa", "CCC0C00"); mudar(/Lugares/, "35");
+    fireEvent.click(botao("Registrar veículo"));
+    await screen.findByText("Jardineira 3 foi registrado.");
+    expect(nomes()).toEqual(["Jardineira 1", "Jardineira 2", "Jardineira 3"]);
+    fireEvent.click(botao("Desfazer"));
+    await screen.findByText("Jardineira 3 não está mais na lista.");
+    expect(nomes()).toEqual(["Jardineira 1", "Jardineira 2"]);
+    fireEvent.click(botao("Apagar: Jardineira 1"));
+    await screen.findByText("Jardineira 1 foi apagado.");
+    expect(nomes()).toEqual(["Jardineira 2"]);
+    fireEvent.click(botao("Desfazer"));
+    await screen.findByText("Jardineira 1 voltou.");
+    expect(nomes()).toEqual(["Jardineira 1", "Jardineira 2"]);
+    expect(pedidos.some((p) => p.url === "/vehicle/v1/restore")).toBe(true);
+  });
+  test("corrige com a versão aberta, desfaz, e o que estava digitado volta", async () => {
+    await abrirVeiculos();
+    mudar("Nome", "Pela metade");
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    expect(screen.getByRole("heading", { level: 1, name: "Corrigir veículo" })).toHaveFocus();
+    expect(screen.getByLabelText("Placa")).toHaveValue("AAA0A00");
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Salvar correção"));
+    await screen.findByText("Jardineira 1 foi corrigido.");
+    expect(JSON.parse(pedidos.find((p) => p.method === "put").data)).toEqual({ name: "Jardineira 1", type: "Ônibus", plate: "ZZZ9Z99", passengers: 40, version: 0 });
+    expect(screen.getByText(/placa ZZZ9Z99/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveValue("Pela metade");
+    fireEvent.click(botao("Desfazer"));
+    await screen.findByText("Jardineira 1 voltou a ser como era.");
+    expect(screen.getByText(/placa AAA0A00/)).toBeInTheDocument();
+  });
+  test("cancelar a correção não grava nada", async () => {
+    await abrirVeiculos();
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Cancelar correção"));
+    expect(screen.getByRole("heading", { level: 1, name: "Registrar veículo" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Placa")).toHaveValue("");
+    expect(pedidos.some((p) => p.method === "put")).toBe(false);
+  });
+  test("se outra pessoa mudou antes, avisa, não grava por cima e guarda o que foi digitado", async () => {
+    await abrirVeiculos();
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    await api.put("/vehicle/v1", { name: "Jardineira 1", type: "Ônibus", plate: "MUD0U00", passengers: 40 });
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Salvar correção"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Outra pessoa mudou ou apagou o veículo antes de você. Confira na lista e corrija de novo.");
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    expect(await screen.findByText(/placa MUD0U00/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Placa")).toHaveValue("ZZZ9Z99");
+  });
+  test("com a API anterior, sem lixeira, desfazer registra de novo", async () => {
+    let lista = [{ id: "x", name: "Antigo", type: "Ônibus", plate: "AAA0A00", passengers: 35 }];
+    servidor({ "/vehicle": ({ method, url, data }) => {
+      if (url.endsWith("/restore")) return falha(405)();
+      if (method === "delete") lista = [];
+      if (method === "post") lista = [{ ...JSON.parse(data), id: "y" }];
+      return { content: lista };
+    } });
+    abrir("/registrar-veiculo");
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar: Antigo" }));
+    await screen.findByText("Nenhum veículo ainda.");
+    fireEvent.click(botao("Desfazer"));
+    await screen.findByText("Antigo voltou.");
+    expect(nomes()).toEqual(["Antigo"]);
+  });
+  test("se a lista não carrega, avisa, e o formulário continua", async () => {
+    servidor({ "/vehicle": falha(500) });
+    abrir("/registrar-veiculo");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar os veículos.");
+    expect(screen.getByLabelText("Nome")).toBeInTheDocument();
+  });
+});
+
+describe("viagens feitas", () => {
+  const preencher = () => { mudar("Das", "13:00"); mudar("Às", "13:40"); mudar("Motorista", "Rita Exemplo"); mudar("Veículo", "Jardineira 1"); mudar("Número de viagens", "4"); mudar("Quilômetros", "8"); };
+  const abrirViagens = async () => { abrir("/registrar-viagem"); await screen.findByText("Nenhuma viagem registrada nesse dia."); };
+  const enviar = () => fireEvent.click(botao("Registrar viagens"));
+  test("registra no formato da API, aparece na lista e no histórico, e o dia fica", async () => {
+    await abrirViagens();
+    mudar("Dia", "2026-12-21");
+    await screen.findByRole("heading", { name: "Já registradas em 21/12/2026" });
+    preencher(); enviar();
+    await screen.findByText("A viagem de 21/12/2026, 13:00 às 13:40, foi registrada.");
+    expect(JSON.parse(pedidos.find((p) => p.method === "post").data)).toEqual({ driver: "Rita Exemplo", vehicle: "Jardineira 1", date: "21/12/2026 12:00", startTime: "21/12/2026 13:00", endTime: "21/12/2026 13:40", numberOfTrips: 4, distanceTraveled: 8 });
+    expect(screen.getByRole("heading", { name: "13:00 às 13:40" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Dia")).toHaveValue("2026-12-21");
+    expect(screen.getByLabelText("Motorista")).toHaveValue("");
+    fireEvent.click(screen.getByRole("link", { name: "Ver o histórico" }));
+    expect((await screen.findAllByText("4")).length).toBeGreaterThan(0);
+  });
+  test("corrige, apaga e desfaz", async () => {
+    await abrirViagens();
+    preencher(); enviar();
+    await screen.findByText(/foi registrada\./);
+    fireEvent.click(botao(/^Corrigir/));
+    expect(screen.getByLabelText("Quilômetros")).toHaveValue(8);
+    mudar("Quilômetros", "10");
+    fireEvent.click(botao("Salvar correção"));
+    await screen.findByText(/foi corrigida\./);
+    expect(screen.getByText("4 viagens, 10 km")).toBeInTheDocument();
+    fireEvent.click(botao("Desfazer"));
+    await screen.findByText(/voltou a ser como era\./);
+    expect(screen.getByText("4 viagens, 8 km")).toBeInTheDocument();
+    fireEvent.click(botao(/^Apagar/));
+    await screen.findByText("Nenhuma viagem registrada nesse dia.");
+    fireEvent.click(botao("Desfazer"));
+    await screen.findByText(/, voltou\./);
+    expect(screen.getByText("4 viagens, 8 km")).toBeInTheDocument();
+  });
+  test.each([
+    ["Dia", "2026-12-20", "Escolha um dia de segunda a sexta."],
+    ["Das", "06:59", "O início fica entre 07:00 e 22:00."],
+    ["Às", "13:00", "O fim precisa ser depois do início."],
+    ["Às", "22:01", "O fim fica entre 07:00 e 22:00."],
+  ])("%s em %s não é enviado", async (campo, valor, texto) => {
+    await abrirViagens();
+    preencher(); mudar(campo, valor); enviar();
+    expect(screen.getByRole("alert")).toHaveTextContent(texto);
+    expect(screen.getByLabelText(campo)).toHaveFocus();
+    expect(screen.getByLabelText(campo)).toHaveAttribute("aria-invalid", "true");
+    expect(pedidos.some((p) => p.method === "post")).toBe(false);
+  });
+  test("a última viagem do quadro, das 21:45 às 22:00, é aceita", async () => {
+    await abrirViagens();
+    preencher(); mudar("Das", "21:45"); mudar("Às", "22:00"); enviar();
+    expect(await screen.findByText(/21:45 às 22:00, foi registrada\./)).toBeInTheDocument();
+  });
+});
+
+describe("retirar acessos", () => {
+  const buscar = async (email) => { abrir("/gerenciar-cadastro"); await screen.findByLabelText("E-mail"); mudar("E-mail", email); fireEvent.click(botao("Buscar cadastro")); await screen.findByRole("heading", { name: email }); };
+  test("mostra o que a pessoa tem, retira e desfaz", async () => {
+    await buscar("rita@exemplo.test");
+    expect(screen.getByText("Só consulta: não tem outros acessos.")).toBeInTheDocument();
+    mudar("Dar acesso de", "DRIVER"); fireEvent.click(botao("Dar acesso"));
+    fireEvent.click(await screen.findByRole("button", { name: "Retirar acesso de Motorista" }));
+    expect(await screen.findByText("rita@exemplo.test não tem mais acesso de Motorista. Já está valendo.")).toHaveAttribute("role", "status");
+    const ultimo = pedidos[pedidos.length - 1];
+    expect([ultimo.method, decodeURIComponent(ultimo.url)]).toEqual(["delete", "/user/rita@exemplo.test/DRIVER"]);
+    expect(screen.queryByRole("button", { name: "Retirar acesso de Motorista" })).toBeNull();
+    fireEvent.click(botao("Desfazer"));
+    expect(await screen.findByRole("button", { name: "Retirar acesso de Motorista" })).toBeInTheDocument();
+  });
+  test("retirar o próprio acesso pede confirmação; a última administração fica", async () => {
+    await buscar("ana@exemplo.test");
+    fireEvent.click(botao("Retirar acesso de Administração"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Retirar o seu próprio acesso?");
+    expect(botao("Manter o acesso")).toHaveFocus();
+    fireEvent.click(botao("Manter o acesso"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(pedidos.some((p) => p.method === "delete")).toBe(false);
+    fireEvent.click(botao("Retirar acesso de Administração"));
+    fireEvent.click(botao("Retirar o meu acesso"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esta é a última pessoa com acesso de Administração. Dê esse acesso a outra pessoa antes.");
+    expect(botao("Retirar acesso de Administração")).toBeInTheDocument();
+  });
+});
+
+test("a entrada explica o limite de tentativas", async () => {
+  abrir("/login?error=limite");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas. Espere 15 minutos para tentar com senha, ou entre com o Google.");
+});
+test("servidor fora: a tela tem título", async () => {
+  servidor({ "/home/auth": falha(500) });
+  abrir("/viagens");
+  expect(await screen.findByRole("heading", { level: 1, name: "O painel não abriu" })).toBeInTheDocument();
 });

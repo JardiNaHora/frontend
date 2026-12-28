@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import L from "leaflet";
 import api from "../services/api";
 import { Erro } from "../components/Erro";
@@ -8,11 +9,15 @@ import { Linha } from "../components/Linha";
 import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
 import { agoraNoCampus, DESTINOS, horariosDoDia, proximoHorario } from "../services/horarios";
+import { esquecer, guardar, ler } from "../services/local";
 import { CAMPUS, METRO } from "../services/mapa";
 import { useOcorrencias } from "../services/ocorrencias";
 import { simularHorario, useHorarioSimulado } from "../services/relogio";
+import { buscarFrota, naRua, situacaoDoVeiculo } from "../services/veiculos";
 
 const INTERVALO = 2000;
+const INTERVALO_DA_FROTA = 10000;
+const LONGE = 3000; // metros: daí em diante, a pessoa não cabe em um mapa útil do trajeto
 const PARADAS = [
   { nome: "IFCE Maracanaú", em: CAMPUS, lado: "bottom", recuo: [-14, 12] },
   { nome: "Estação Virgílio Távora", em: METRO, lado: "top", recuo: [44, -12] },
@@ -28,18 +33,31 @@ const diaDaViagem = (horario, hoje) => {
 };
 const SETAS = [["cima", 0, -1, "↑"], ["a esquerda", -1, 0, "←"], ["a direita", 1, 0, "→"], ["baixo", 0, 1, "↓"]];
 
-const buscarPosicao = () => api.get("/position").then(({ data }) => data);
+// Sem sinal do ônibus, a API responde sem corpo.
+const buscarPosicao = () => api.get("/position").then(({ data }) => data || null);
+const icone = () => L.divIcon({ html: ONIBUS, className: "onibus", iconSize: [48, 48] });
 
 export const Rastreio = ({ demonstracao }) => {
   const caixa = useRef(null);
   const { ocorrencias, falhou: semOcorrencias, carregar } = useOcorrencias();
   const [posicao, setPosicao] = useState(null);
+  const [respondeu, setRespondeu] = useState(false);
   const [falhou, setFalhou] = useState(false);
+  const [ruas, setRuas] = useState(() => ler("ruas") === true);
+  // Em tela larga há lugar para o convite já aberto; no celular ele cobriria o mapa.
+  const [convite, setConvite] = useState(() => Boolean(window.matchMedia?.("(min-width: 960px)").matches));
+  const [frota, setFrota] = useState([]);
+  const [eu, setEu] = useState(null);
+  const dentro = useSelector((state) => state.sessao.estado === "dentro");
   const [semFundo, setSemFundo] = useState(false);
   const [setas, setSetas] = useState(false);
   const [coberto, setCoberto] = useState(false);
   const mapaRef = useRef(null);
   const onibusRef = useRef(null);
+  const fundoRef = useRef(null);
+  const botaoRuas = useRef(null);
+  const euRef = useRef(null);
+  const pedidoDeLugar = useRef(0);
   const simulado = useHorarioSimulado();
 
   useEffect(() => {
@@ -48,25 +66,10 @@ export const Rastreio = ({ demonstracao }) => {
     // O trajeto inteiro cabe na parte do mapa que o painel do celular não cobre.
     const enquadrar = () => {
       const painel = window.matchMedia?.("(min-width: 960px)").matches ? 0 : 56;
-      mapa.fitBounds([CAMPUS, METRO], { paddingTopLeft: [50, 56], paddingBottomRight: [76, 50 + painel], animate: false });
+      mapa.fitBounds([CAMPUS, METRO], { paddingTopLeft: [50, 56], paddingBottomRight: [caixa.current.clientWidth < 340 ? 110 : 76, 50 + painel], animate: false });
       mapa.mexeu = false;
     };
     enquadrar();
-    const fundo = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    });
-    // Avisa só quando nenhum pedaço do mapa chegou.
-    let chegou = false;
-    fundo.on("tileload", () => { chegou = true; setSemFundo(false); });
-    fundo.on("tileerror", () => { if (!chegou) setSemFundo(true); });
-    fundo.addTo(mapa);
-    mapa.recarregarFundo = () =>
-      new Promise((pronto) => {
-        fundo.once("load", pronto);
-        setTimeout(pronto, 10000);
-        fundo.redraw();
-      });
     mapa.enquadrar = enquadrar;
     mapaRef.current = mapa;
     mapa.attributionControl.setPosition("bottomleft").setPrefix(false);
@@ -100,6 +103,7 @@ export const Rastreio = ({ demonstracao }) => {
         const dados = await buscarPosicao();
         if (!ativo) return;
         setPosicao(dados);
+        setRespondeu(true);
         setFalhou(false);
       } catch {
         if (ativo) setFalhou(true);
@@ -115,14 +119,98 @@ export const Rastreio = ({ demonstracao }) => {
       elemento.removeEventListener("touchmove", arrastou);
       mapaRef.current = null;
       onibusRef.current = null;
+      fundoRef.current = null;
+      euRef.current = null;
       mapa.remove();
     };
   }, []);
 
+  // As imagens das ruas vêm de outro site, que recebe o IP: só depois de a pessoa pedir. A escolha fica no aparelho.
+  useEffect(() => {
+    if (!ruas) return undefined;
+    const fundo = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    });
+    // Avisa só quando nenhum pedaço do mapa chegou.
+    let chegou = false;
+    fundo.on("tileload", () => { chegou = true; setSemFundo(false); });
+    fundo.on("tileerror", () => { if (!chegou) setSemFundo(true); });
+    fundo.addTo(mapaRef.current);
+    fundoRef.current = fundo;
+    return () => { fundo.remove(); fundoRef.current = null; setSemFundo(false); };
+  }, [ruas]);
+  const recarregarFundo = () =>
+    new Promise((pronto) => {
+      fundoRef.current.once("load", pronto);
+      setTimeout(pronto, 10000);
+      fundoRef.current.redraw();
+    });
+  const mostrarRuas = () => {
+    guardar("ruas", true);
+    setRuas(true);
+    setConvite(false);
+    botaoRuas.current.focus({ preventScroll: true }); // o botão usado some
+  };
+  const alternarRuas = () => {
+    if (!ruas) return setConvite(!convite);
+    esquecer("ruas");
+    return setRuas(false);
+  };
+
+  // Os outros veículos. Quem não entrou não pode ver a lista.
+  useEffect(() => {
+    if (!dentro) return undefined;
+    let ativo = true;
+    const buscar = () => { if (!document.hidden) buscarFrota().then((lista) => { if (ativo) setFrota(lista); }, () => {}); };
+    buscar();
+    const relogio = setInterval(buscar, INTERVALO_DA_FROTA);
+    return () => { ativo = false; clearInterval(relogio); };
+  }, [dentro]);
+  // O da posição principal já está no mapa.
+  const principal = posicao?.vehicleId;
+  useEffect(() => {
+    if (!principal) return undefined;
+    const outros = frota.filter((v) => naRua(v) && v.vehicleId !== principal).map((v) =>
+      L.marker([v.latitude, v.longitude], { icon: icone(), keyboard: false, alt: v.vehicleName })
+        .bindTooltip(v.vehicleName, { permanent: true, direction: "right", offset: [26, 0] })
+        .addTo(mapaRef.current));
+    return () => outros.forEach((marca) => marca.remove());
+  }, [frota, principal]);
+
+  // A posição da pessoa não sai do aparelho: nenhum pedido a leva.
+  const ondeEstou = () => {
+    const este = ++pedidoDeLugar.current;
+    euRef.current?.remove();
+    euRef.current = null;
+    if (eu && !eu.falhou) return setEu(null);
+    if (!navigator.geolocation) return setEu({ falhou: true, texto: "Este navegador não informa onde você está." });
+    setEu({ texto: "Procurando você…" });
+    return navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const mapa = mapaRef.current;
+      if (!mapa || este !== pedidoDeLugar.current) return;
+      const em = [coords.latitude, coords.longitude];
+      const metros = Math.min(...PARADAS.map((parada) => mapa.distance(em, parada.em)));
+      if (metros > LONGE) {
+        setEu({ texto: `Você está a ${Math.round(metros / 1000)} km do trajeto, fora deste mapa.` });
+        return;
+      }
+      euRef.current = L.circleMarker(em, { radius: 9, color: "#fff", weight: 3, fillColor: "#12261a", fillOpacity: 1, interactive: false })
+        .bindTooltip("Você", { permanent: true, direction: "top", offset: [0, -10] }).addTo(mapa);
+      mapa.mexeu = true;
+      mapa.fitBounds([CAMPUS, METRO, em], { paddingTopLeft: [50, 56], paddingBottomRight: [130, 106], animate: false });
+      setEu({ texto: "Você está no mapa. Sua posição fica só neste aparelho." });
+    }, (falha) => {
+      if (este !== pedidoDeLugar.current) return;
+      setEu({ falhou: true, texto: falha.code === 1 ? "O navegador não deixou ver onde você está. Você pode mudar isso nas permissões do site." : "Não foi possível achar onde você está. Tente de novo." });
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+  };
+
   const agora = agoraNoCampus();
   const primeiro = proximoHorario(agora, ocorrencias);
   // A posição simulada anda o dia todo: fora das viagens, ela não aparece. Uma posição real aparece sempre.
-  const parado = Boolean(posicao?.simulated) && !primeiro?.agora;
+  const semSinal = respondeu && !posicao;
+  const parado = (semSinal || Boolean(posicao?.simulated)) && !primeiro?.agora;
   useEffect(() => {
     if (!posicao || parado) {
       onibusRef.current?.remove();
@@ -133,7 +221,7 @@ export const Rastreio = ({ demonstracao }) => {
     if (onibusRef.current) onibusRef.current.setLatLng(em);
     else
       onibusRef.current = L.marker(em, {
-        icon: L.divIcon({ html: ONIBUS, className: "onibus", iconSize: [48, 48] }),
+        icon: icone(),
         keyboard: false,
         alt: "Jardineira",
       }).addTo(mapaRef.current);
@@ -142,6 +230,7 @@ export const Rastreio = ({ demonstracao }) => {
   let estado = "Procurando a Jardineira";
   if (falhou) estado = "O servidor não respondeu. Tentando de novo";
   else if (parado) estado = "Sem viagem agora";
+  else if (semSinal) estado = "Sem sinal do ônibus";
   else if (posicao) {
     // Entre uma viagem e outra do mesmo horário, o ônibus faz o caminho contrário: está voltando.
     const voltando = primeiro?.agora && !proximoHorario(agora, ocorrencias, posicao.destination)?.agora;
@@ -168,11 +257,11 @@ export const Rastreio = ({ demonstracao }) => {
         <section className="placa" aria-label="Onde está e quando sai">
           <h1><span role="status">{estado}</span></h1>
           <Linha posicao={parado ? null : posicao} />
-          {posicao?.simulated && !falhou && (
-            <p>{parado ? "O ônibus aparece no mapa durante as viagens." : "Posição simulada, em linha direta. Não é um veículo real."}</p>
-          )}
+          {parado && !falhou && <p>O ônibus aparece no mapa durante as viagens.</p>}
+          {semSinal && !parado && !falhou && <p>Há viagem prevista agora, mas a posição não está chegando. Siga os horários.</p>}
+          {posicao?.simulated && !parado && !falhou && <p>Posição simulada, em linha direta. Não é um veículo real.</p>}
           {falhou && posicao && !parado && <p>O mapa mostra a última posição recebida.</p>}
-          {semFundo && <Erro texto="O fundo do mapa não carregou. As paradas continuam no lugar certo." repetir={() => mapaRef.current.recarregarFundo()} />}
+          {semFundo && <Erro texto="O fundo do mapa não carregou. As paradas continuam no lugar certo." repetir={recarregarFundo} />}
           {demonstracao && parado && !simulado && (
             <button type="button" className="ver" onClick={() => simularHorario(true)}>Ver em funcionamento</button>
           )}
@@ -200,6 +289,19 @@ export const Rastreio = ({ demonstracao }) => {
             <button type="button" aria-label="Setas para mover o mapa" aria-expanded={setas} onClick={() => setSetas(!setas)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
             </button>
+            <button type="button" aria-label="Mostrar onde eu estou" aria-pressed={Boolean(eu && !eu.falhou)} onClick={ondeEstou}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" /><circle cx="12" cy="10" r="2" /></svg>
+            </button>
+            <button type="button" ref={botaoRuas} className="ruas" aria-pressed={ruas} aria-expanded={ruas ? undefined : convite} onClick={alternarRuas}>Ruas</button>
+          </div>
+          <div className="sobre-mapa">
+            <p role="status" className={eu ? "recado" : "oculto"}>{eu?.texto}</p>
+            {convite && !ruas && (
+              <div className="recado">
+                <p>As imagens das ruas vêm do OpenStreetMap, que recebe o seu IP.</p>
+                <button type="button" onClick={mostrarRuas}>Mostrar as ruas</button>
+              </div>
+            )}
           </div>
           {setas && (
             <div className="setas" role="group" aria-label="Mover o mapa">
@@ -211,10 +313,20 @@ export const Rastreio = ({ demonstracao }) => {
           <ListaDoDia horarios={horariosDoDia(dia, ocorrencias)} situacao={situacao} />
         </Folha>
       </div>
-      <small className="privacidade">
-        O mapa vem do OpenStreetMap, que recebe o seu endereço IP.{" "}
-        <a href="https://osmfoundation.org/wiki/Privacy_Policy">Política de privacidade</a>
-      </small>
+      <div className="rodape">
+        {frota.length > 0 && (
+          <section aria-labelledby="titulo-frota">
+            <h2 id="titulo-frota">Ônibus</h2>
+            <ul className="frota">
+              {frota.map((v) => <li key={v.vehicleId}><b>{v.vehicleName}</b>{v.vehiclePlate && `, placa ${v.vehiclePlate}`}: {situacaoDoVeiculo(v)}</li>)}
+            </ul>
+          </section>
+        )}
+        <small className="privacidade">
+          As imagens das ruas vêm do OpenStreetMap, que recebe o seu endereço IP quando elas aparecem.{" "}
+          <a href="https://osmfoundation.org/wiki/Privacy_Policy">Política de privacidade</a>
+        </small>
+      </div>
     </div>
   );
 };

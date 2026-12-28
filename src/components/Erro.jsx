@@ -20,7 +20,7 @@ export const Erro = ({ texto, repetir, formulario }) => {
 
   return (
     <div className="falha">
-      <p role="alert" className="erro">{tentando ? "Tentando de novo…" : texto}</p>
+      <p role="alert" className="erro">{tentando ? "Tentando de novo…" : navigator.onLine === false && repetir ? `Sem internet. ${texto}` : texto}</p>
       {repetir && <button type="button" aria-disabled={tentando} onClick={tentar}>Tentar de novo</button>}
     </div>
   );

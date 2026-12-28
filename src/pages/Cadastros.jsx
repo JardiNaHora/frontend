@@ -1,47 +1,74 @@
 import React, { useState } from "react";
+import { useSelector } from "react-redux";
 import { Erro } from "../components/Erro";
+import { Resultado } from "../components/Resultado";
 import api from "../services/api";
+import { useGravacao } from "../services/gravacao";
 
 const PAPEIS = { DRIVER: "Motorista", ADMIN: "Administração" };
+const semAdministracao = (falha) => falha.response?.status === 409;
 
 export const Cadastros = () => {
+  const eu = useSelector((state) => state.sessao.nome);
   const [email, setEmail] = useState("");
   const [pessoa, setPessoa] = useState(null);
   const [papel, setPapel] = useState("");
-  const [feito, setFeito] = useState("");
+  const [confirmar, setConfirmar] = useState(false);
   const [erro, setErro] = useState(null);
+  const gravacao = useGravacao();
+  const { titulo, feito, setFeito, setFalha, gravar, repetivel } = gravacao;
 
-  const limpar = () => { setPessoa(null); setPapel(""); setFeito(""); setErro(null); };
   const buscar = async () => {
     try {
       const { data } = await api.get(`/api/check-register/${encodeURIComponent(email)}`);
       if (!data) throw Object.assign(new Error(), { response: { status: 404 } });
-      setPessoa(data.username || email);
+      setPessoa({ email: data.username || email, papeis: (data.roles || []).map((r) => r.name) });
       setErro(null);
     } catch (falha) {
       setErro(falha.response?.status === 404 ? "ninguem" : "busca");
     }
   };
-  const salvar = async () => {
-    try {
-      await api.post(`/user/${encodeURIComponent(pessoa)}/${papel}`);
-      setFeito(`${pessoa} agora também tem acesso de ${PAPEIS[papel]}.`);
-      setErro(null);
-    } catch {
-      setErro("salvar");
-    }
+  const enviarBusca = (evento) => {
+    evento.preventDefault();
+    setPessoa(null); setPapel(""); setFeito(null); setFalha(null); setErro(null); setConfirmar(false);
+    buscar();
   };
-  const enviarBusca = (evento) => { evento.preventDefault(); limpar(); buscar(); };
-  const enviarAcesso = (evento) => { evento.preventDefault(); setErro(null); salvar(); };
 
+  const trocar = async (metodo, qual) => {
+    await api[metodo](`/user/${encodeURIComponent(pessoa.email)}/${qual}`);
+    setPessoa((atual) => atual && { ...atual, papeis: metodo === "post" ? [...new Set([...atual.papeis, qual])] : atual.papeis.filter((p) => p !== qual) });
+  };
+  const deu = (qual) => ({ texto: `${pessoa.email} agora também tem acesso de ${PAPEIS[qual]}.`, desfazer: () => trocar("delete", qual) });
+  const dar = () =>
+    gravar(async () => {
+      await trocar("post", papel);
+      setPapel("");
+      return deu(papel);
+    }, { texto: "Não foi possível salvar. Tente de novo." });
+  const retirar = (qual) => {
+    setConfirmar(false);
+    const repetir = () => gravar(async () => {
+      await trocar("delete", qual);
+      return { texto: `${pessoa.email} não tem mais acesso de ${PAPEIS[qual]}. Já está valendo.`, desfazer: () => trocar("post", qual) };
+    }, (falha) => (semAdministracao(falha)
+      ? { texto: "Esta é a última pessoa com acesso de Administração. Dê esse acesso a outra pessoa antes.", fim: true }
+      : { texto: "Não foi possível retirar o acesso.", repetir }));
+    return repetir();
+  };
+  const desfazer = () => {
+    const { desfazer: acao } = feito;
+    return repetivel(async () => { await acao(); return { texto: "Os acessos voltaram a ser como eram." }; }, "Não foi possível desfazer.");
+  };
+
+  const tem = Object.keys(PAPEIS).filter((p) => pessoa?.papeis.includes(p));
+  const faltam = Object.keys(PAPEIS).filter((p) => !tem.includes(p));
   return (
     <>
-      <h1>Cadastros</h1>
-      <p>Encontre uma pessoa pelo e-mail para dar a ela mais um acesso. Os acessos que ela já tem continuam.</p>
+      <h1 ref={titulo} tabIndex={-1}>Cadastros</h1>
+      <p>Encontre uma pessoa pelo e-mail para dar ou retirar acessos.</p>
       {erro === "ninguem" && <Erro texto="Nenhum cadastro com esse e-mail. Confira se ele está certo." />}
       {erro === "busca" && <Erro texto="Não foi possível buscar. Tente de novo." repetir={buscar} formulario="buscar" />}
-      {erro === "salvar" && <Erro texto="Não foi possível salvar. Tente de novo." repetir={salvar} formulario="acesso" />}
-      <p role="status" className={feito ? "certo" : "oculto"}>{feito}</p>
+      <Resultado gravacao={gravacao} desfazer={desfazer} repetir={dar} formulario="acesso" />
       <div className="dupla">
       <form id="buscar" onSubmit={enviarBusca} className="cartao">
         <div className="campo"><label htmlFor="email">E-mail</label><input id="email" type="email" required autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
@@ -49,16 +76,41 @@ export const Cadastros = () => {
         <button className="principal">Buscar cadastro</button>
       </form>
       {pessoa && (
-        <form id="acesso" onSubmit={enviarAcesso} className="cartao achado">
-          <h2>{pessoa}</h2>
-          <div className="campo"><label htmlFor="papel">Dar acesso de</label>
-            <select id="papel" required value={papel} onChange={(e) => setPapel(e.target.value)}>
-              <option value="" disabled>Escolha</option>
-              {Object.entries(PAPEIS).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
-            </select>
-          </div>
-          <button className="principal">Dar acesso</button>
-        </form>
+        <div className="cartao achado">
+          <h2>{pessoa.email}</h2>
+          {!tem.length && <p>Só consulta: não tem outros acessos.</p>}
+          {tem.length > 0 && (
+            <ul className="acessos" aria-label="Acessos que a pessoa tem">
+              {tem.map((p) => (
+                <li key={p}>
+                  <b>{PAPEIS[p]}</b>
+                  <button type="button" onClick={() => (p === "ADMIN" && pessoa.email === eu ? setConfirmar(true) : retirar(p))}>Retirar <span className="oculto">acesso de {PAPEIS[p]}</span></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {confirmar && (
+            <div className="confirmar" role="alertdialog" aria-labelledby="pergunta">
+              <p id="pergunta"><b>Retirar o seu próprio acesso?</b> Você sai do painel e não consegue desfazer.</p>
+              <div className="acoes">
+                <button type="button" autoFocus onClick={() => { setConfirmar(false); titulo.current.focus(); }}>Manter o acesso</button>
+                <button type="button" onClick={() => retirar("ADMIN")}>Retirar o meu acesso</button>
+              </div>
+            </div>
+          )}
+          {faltam.length > 0 && (
+            <form id="acesso" onSubmit={(evento) => { evento.preventDefault(); dar(); }}>
+              <div className="campo"><label htmlFor="papel">Dar acesso de</label>
+                <select id="papel" required value={papel} onChange={(e) => setPapel(e.target.value)}>
+                  <option value="" disabled>Escolha</option>
+                  {faltam.map((p) => <option key={p} value={p}>{PAPEIS[p]}</option>)}
+                </select>
+              </div>
+              <small>Os acessos que ela já tem continuam.</small>
+              <button className="principal">Dar acesso</button>
+            </form>
+          )}
+        </div>
       )}
       </div>
     </>

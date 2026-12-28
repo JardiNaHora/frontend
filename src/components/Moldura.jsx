@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
 import MaisIcon from "@mui/icons-material/MoreHoriz";
 import SairIcon from "@mui/icons-material/Logout";
 import api from "../services/api";
+import { esquecerRascunhos } from "../services/local";
 import { fetchUnreadCount } from "../services/notifications";
 import { simularHorario, useHorarioSimulado } from "../services/relogio";
 import { contouAvisos, entrou, falhou, saiu } from "../store";
@@ -59,7 +60,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
   useEffect(() => {
     if (estado !== "dentro") return undefined;
     const contar = () =>
-      fetchUnreadCount()
+      !document.hidden && fetchUnreadCount()
         .then((total) => dispatch(contouAvisos(Number(total) || 0)))
         .catch(() => {});
     contar();
@@ -96,7 +97,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
     if (publica) return children;
     if (estado === "carregando") return <p role="status">Abrindo…</p>;
     if (estado === "erro")
-      return <Erro texto="O servidor não respondeu." repetir={abrir} />;
+      return <><h1>O painel não abriu</h1><Erro texto="O servidor não respondeu." repetir={abrir} /></>;
     if (ehAdministracao(pathname) && !admin)
       return <p className="erro" role="alert">Só a administração abre esta tela.</p>;
     return <Outlet key={simulado ? "simulado" : "agora"} />;
@@ -117,7 +118,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
               {OUTRAS.map((tela) => <Item key={tela.para} {...tela} />)}
               {admin && <p id="administracao">Administração</p>}
               {admin && ADMINISTRACAO.map((tela) => <Item key={tela.para} {...tela} />)}
-              {!demonstracao && <a href={endereco("/logout")}><SairIcon aria-hidden="true" /><span>Sair</span></a>}
+              {!demonstracao && <a href={endereco("/logout")} onClick={esquecerRascunhos}><SairIcon aria-hidden="true" /><span>Sair</span></a>}
             </div>
             <div className="so-estreita">
               {DENTRO_DE_MAIS.includes(pathname) ? (
