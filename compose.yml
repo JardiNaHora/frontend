@@ -22,6 +22,8 @@ services:
       PROD_DB_USERNAME: postgres
       PROD_DB_PASSWORD: local
       FRONTEND_URL: http://localhost:3000
+      # Aqui não há ônibus enviando a posição: o mapa mostra uma simulada, com aviso.
+      SIMULATE_POSITION: "true"
       # A versão local entra só com e-mail e senha.
       GOOGLE_CLIENT_ID: local
       GOOGLE_CLIENT_SECRET: local

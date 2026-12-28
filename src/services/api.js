@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-// URL base do backend vinda de variável de ambiente (Create React App usa REACT_APP_*)
-const BASE_URL = import.meta.env.REACT_APP_BACKEND_URL || 'http://localhost:8080';
+// Publicado, o painel e a API ficam no mesmo endereço. No computador de quem desenvolve, a API está na porta 8080.
+export const BASE_URL = import.meta.env.REACT_APP_BACKEND_URL || (import.meta.env.DEV ? "http://localhost:8080" : "");
 
 const api = axios.create({
   baseURL: BASE_URL,
