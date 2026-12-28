@@ -68,7 +68,7 @@ export function respostasFicticias() {
   let numero = 0;
   const rotas = [
     ["get", /^\/home\/auth$/, () => ({ isAuthenticated: true, username: "ana@exemplo.test", roles: [{ authority: "USER" }, { authority: "ADMIN" }] })],
-    ["get", /^\/position$/, () => ({ ...simulate(Date.now()), vehicleId: "v1" })],
+    ["get", /^\/position$/, () => ({ ...simulate(Date.now()), updatedAt: new Date().toISOString(), vehicleId: "v1" })],
     ["get", /unread-count$/, () => lista.filter((a) => !a.read).length],
     ["get", /^\/api\/notifications$/, () => ({ content: lista.map((a) => ({ ...a })), totalPages: 1 })],
     ["put", /notifications\/(.+)\/read$/, (_, [, id]) => { lista.find((a) => a.id === id).read = true; }],
@@ -76,6 +76,7 @@ export function respostasFicticias() {
       viagens().filter((v) => v.date.slice(0, 10) >= iso(params.startDate) && v.date.slice(0, 10) <= iso(params.endDate))],
     ["get", /check-register\/(.+)$/, (_, [, email]) => (papeis[email] ? { username: email, roles: papeis[email].map((name) => ({ name })) } : null)],
     ["get", /^\/special-occurrence$/, () => [...ocorrencias]],
+    ["get", /^\/special-occurrence\/public$/, () => ocorrencias.map(({ id, reason, createdAt, ...publica }) => publica)],
     ["post", /^\/special-occurrence$/, ({ data }) => {
       numero += 1;
       const nova = { createdAt: `${new Date().toISOString().slice(0, -1)}${String(numero).padStart(3, "0")}Z`, ...JSON.parse(data), id: String(numero) };

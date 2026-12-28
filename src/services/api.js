@@ -10,13 +10,19 @@ const api = axios.create({
 
 // Sem sessão, a API desvia para a página de entrada, e a resposta chega como HTML com status 200.
 // Sem esta checagem, uma gravação que não aconteceu pareceria um sucesso.
+// Estes pedidos não dependem da sessão: uma página no lugar da resposta é servidor fora, não sessão encerrada.
+const SEM_SESSAO = ["/position", "/special-occurrence/public"];
 const ehPagina = (data) => typeof data === "string" && /^\s*<(!doctype|html)/i.test(data);
 const encerrada = (config, motivo) => {
   if (config?.url !== "/home/auth") window.dispatchEvent(new Event("sessao-encerrada"));
   return Promise.reject(motivo);
 };
 api.interceptors.response.use(
-  (resposta) => (ehPagina(resposta.data) ? encerrada(resposta.config, new Error("Sessão encerrada")) : resposta),
+  (resposta) => {
+    if (!ehPagina(resposta.data)) return resposta;
+    if (SEM_SESSAO.includes(resposta.config?.url)) return Promise.reject(new Error("Sem resposta da API"));
+    return encerrada(resposta.config, new Error("Sessão encerrada"));
+  },
   (falha) => (falha.response?.status === 401 ? encerrada(falha.config, falha) : Promise.reject(falha))
 );
 
