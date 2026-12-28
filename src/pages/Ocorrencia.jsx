@@ -114,7 +114,7 @@ export const Ocorrencia = ({ demonstracao }) => {
         {erro && <p id="erro" className="erro" role="alert">{erro.texto}</p>}
         <button className="principal">Registrar ocorrência</button>
         <Rascunho situacao={situacao} />
-        <small>{demonstracao ? "Na demonstração, vale só até recarregar a página." : "Quem entra no painel vê a mudança nos horários."}</small>
+        <small>{demonstracao ? "Na demonstração, vale só até recarregar a página." : "Todos veem a mudança nos horários, mesmo sem entrar. O motivo só aparece para quem entrou."}</small>
       </form>
       </div>
       <section className="previa" aria-labelledby="titulo-previa">

@@ -175,6 +175,12 @@ for (const largura of [320, 360, 390]) {
         ].map((e) => e.textContent);
       }), `letra em ${letra}%`).toEqual([]);
     }
+    // Sem entrar, não há menu: a altura da barra de cima é medida do mesmo jeito.
+    await api(page, { "/position": 204, "/special-occurrence/public": [] });
+    await page.goto(`${PAINEL}/demonstracao`);
+    await botao(page, /Viagens de/).waitFor();
+    await page.evaluate(() => { document.documentElement.style.webkitTextSizeAdjust = "160%"; });
+    await expect.poll(() => page.evaluate(() => Math.abs(parseFloat(getComputedStyle(document.querySelector(".moldura")).getPropertyValue("--topo")) - document.querySelector("header").offsetHeight))).toBeLessThanOrEqual(1);
     await contexto.close();
   });
 }

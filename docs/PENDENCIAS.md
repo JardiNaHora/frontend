@@ -36,6 +36,8 @@ Das 12 sugestões, seis estão no branch `claude/project-thread-koj9ab`, no pain
 
 Faltam seis: a faixa de horário ("Das 11:40 às 12:20"), feriados, a viagem seguinte, o botão "Dia inteiro", a hora dos avisos e o desenho das ruas.
 
+Anotado, não corrigido: quando o servidor volta e a sessão acabou, o painel leva à entrada sem a pessoa tocar em nada. Na véspera de um dia todo cancelado, o cartão mostra a viagem seguinte, mas não diz que o dia foi cancelado.
+
 ## Depende do responsável
 
 - Juntar ao `development` os PRs [da API](https://github.com/JardiNaHora/backend/pull/158) e [do painel](https://github.com/JardiNaHora/frontend/pull/47), nessa ordem.

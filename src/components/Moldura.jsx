@@ -79,9 +79,10 @@ export const Moldura = ({ publica, demonstracao, children }) => {
       const faixa = caixa.querySelector(".faixa");
       caixa.style.setProperty("--faixa", `${faixa ? faixa.offsetHeight : 0}px`);
       const menu = caixa.querySelector("nav");
-      const embaixo = menu && getComputedStyle(menu).position === "fixed";
+      // Sem entrar, não há menu: a barra de cima fica só no celular.
+      const celular = menu ? getComputedStyle(menu).position === "fixed" : !window.matchMedia?.("(min-width: 960px)").matches;
       for (const [nome, elemento] of [["--menu", menu], ["--topo", caixa.querySelector("header")]]) {
-        if (embaixo) caixa.style.setProperty(nome, `${elemento.offsetHeight}px`);
+        if (celular && elemento) caixa.style.setProperty(nome, `${elemento.offsetHeight}px`);
         else caixa.style.removeProperty(nome);
       }
     };

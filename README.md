@@ -49,7 +49,7 @@ docker compose up -d --build    # monta de novo, com a API mais recente
 | Avisos | Todos | API, `/api/notifications`. "Marcar como lido" só é enviado quando a pessoa segue em frente, para dar tempo de desfazer |
 | Histórico de viagens | Todos | API, `/travel/byDateRange` |
 | Relatório, com PDF | Administração | API, `/travel/byDateRange` |
-| Ocorrência | Administração | API, `/special-occurrence`. Muda os horários que todos veem depois de entrar. Precisa da API com essa rota |
+| Ocorrência | Administração | API, `/special-occurrence`. Muda os horários que todos veem. Quem não entrou lê só `/special-occurrence/public`, sem o motivo. Precisa da API com essas rotas |
 | Viagens feitas (`/registrar-viagem`) | Administração | API, `/travel` |
 | Veículo | Administração | API, `/vehicle` |
 | Cadastros | Administração | API, `/user`. Dá e retira acessos |

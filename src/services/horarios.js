@@ -63,8 +63,10 @@ export function problemaDaOcorrencia(o) {
 export function canceladasAntes({ dia, hora }, ocorrencias = [], destino) {
   const proximo = proximoHorario({ dia, hora }, ocorrencias, destino);
   const dias = [...new Set([dia, proximo?.dia || dia])];
+  // Uma viagem extra pode ter a mesma hora de uma do quadro: a hora aparece uma vez.
   return dias.flatMap((data) => horariosDoDia(data, ocorrencias)
     .filter((h) => h.cancelado && h.destino === destino && (data > dia || h.fim > hora) && (data !== proximo?.dia || h.inicio < proximo.inicio))
+    .filter((h, i, lista) => lista.findIndex((outra) => outra.inicio === h.inicio) === i)
     .map((h) => ({ ...h, dia: data })));
 }
 

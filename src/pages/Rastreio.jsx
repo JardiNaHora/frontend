@@ -47,7 +47,7 @@ const Idade = ({ posicao, perdida }) => {
   useEffect(() => { const relogio = setInterval(() => contar((n) => n + 1), 1000); return () => clearInterval(relogio); }, []);
   const lugar = lugarDoOnibus(posicao);
   if (posicao.momento === null) return <p>{lugar}. {posicao.simulated && SIMULADA}</p>;
-  if (perdida || !ehAtual(posicao)) return <p><b>Última posição às {horaDaPosicao(posicao)}</b>, {haQuanto(posicao)}: {lugar.toLowerCase()}.</p>;
+  if (perdida || !ehAtual(posicao)) return <p><b>Última posição às {horaDaPosicao(posicao)}</b>, {haQuanto(posicao)}: {lugar.toLowerCase()}. {posicao.simulated && SIMULADA}</p>;
   if (posicao.simulated) return <p>{lugar}, {haQuanto(posicao)}. {SIMULADA}</p>;
   return <p>{posicao.destination && `${lugar}. `}<b>Ao vivo</b>, {haQuanto(posicao)}.</p>;
 };
@@ -146,8 +146,13 @@ export const Rastreio = ({ demonstracao }) => {
     };
   }, []);
 
-  // O servidor voltou: entra de novo sem esperar o toque.
-  useEffect(() => { if (semServidor && respondeu && !falhou) reabrir?.(); }, [semServidor, respondeu, falhou, reabrir]);
+  // O servidor voltou: entra de novo sem esperar o toque, e insiste enquanto só parte dele responde.
+  useEffect(() => {
+    if (!semServidor || !respondeu || falhou || !reabrir) return undefined;
+    reabrir();
+    const relogio = setInterval(reabrir, INTERVALO_DA_FROTA);
+    return () => clearInterval(relogio);
+  }, [semServidor, respondeu, falhou, reabrir]);
 
   // As imagens das ruas vêm de outro site, que recebe o IP: só depois de a pessoa pedir. A escolha fica no aparelho.
   useEffect(() => {

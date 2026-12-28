@@ -421,7 +421,7 @@ describe("ocorrência", () => {
     expect(screen.getByLabelText("Número de viagens")).toHaveAttribute("min", "1");
     expect(screen.getByLabelText("Número de viagens")).toHaveAttribute("max", "99");
     expect(screen.getByLabelText("Até o dia")).toHaveAttribute("min", "2026-12-22");
-    expect(screen.getByText("Quem entra no painel vê a mudança nos horários.")).toBeInTheDocument();
+    expect(screen.getByText("Todos veem a mudança nos horários, mesmo sem entrar. O motivo só aparece para quem entrou.")).toBeInTheDocument();
   });
   test("depois de registrar, confirma e limpa", async () => {
     abrir("/ocorrencia");
@@ -1482,6 +1482,27 @@ describe("crítica do painel", () => {
     await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent("15:30 cancelada"));
     expect(viagemPara("Para o metrô")).not.toHaveTextContent("11:40");
   });
+  test("uma viagem extra cancelada na mesma hora de outra não repete a hora", async () => {
+    const extra = { ...cancelamento("11:40", "12:00"), id: "extra", type: "ADD", destination: "METRO", numberOfTrips: 1, createdAt: "2026-12-22T09:00:00Z" };
+    servidor({ "/special-occurrence": () => [extra, cancelamento("11:00", "12:30")] });
+    abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/até 16:15\s*11:40 cancelada$/));
+  });
+  test("a posição simulada continua marcada como simulada quando o servidor cai", async () => {
+    irPara(EM_VIAGEM);
+    let vezes = 0;
+    servidor({ "/position": () => ((vezes += 1) === 1 ? { ...NO_METRO, simulated: true, updatedAt: "2026-12-22T14:50:00Z" } : falha(503)()) });
+    abrir("/home");
+    expect((await screen.findByText(/Última posição às/, {}, { timeout: 3500 })).parentElement).toHaveTextContent(/Não é um veículo real\./);
+  });
+  test("se a posição volta antes do resto, o painel insiste até entrar", async () => {
+    let ligado = false;
+    servidor({ "/home/auth": () => (ligado ? PASSAGEIRO : falha(503)()), "/position": () => "" });
+    abrir("/home");
+    await waitFor(() => expect(pedidos.filter((p) => p.url === "/home/auth").length).toBeGreaterThan(1));
+    ligado = true;
+    await waitFor(() => expect(screen.queryByText(/Horários previstos/)).toBeNull(), { timeout: 12000 });
+  }, 15000);
   test("a posição real diz o lugar e a idade, pela hora do servidor", async () => {
     irPara(EM_VIAGEM);
     servidor();
