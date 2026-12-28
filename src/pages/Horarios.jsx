@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
+import { Fonte } from "../components/Fonte";
 import { dataCurta, dataPorExtenso, diaCurto } from "../services/datas";
 import { agoraNoCampus, DESTINOS, diaDaSemana, diasUteis, horariosDoDia, proximoHorario, somarDias } from "../services/horarios";
 
@@ -115,7 +116,7 @@ export const Horarios = () => {
                       <li key={h.inicio + h.fim} className={classe}>
                         <span className="hora">{h.inicio}</span>
                         <span className="ate">
-                          até {h.fim}{!h.cancelado && `, ${h.viagens} ${h.viagens === 1 ? "viagem" : "viagens"}`}{h.extra && ", extra"}
+                          até {h.fim}{h.viagens && !h.cancelado && `, ${h.viagens} ${h.viagens === 1 ? "viagem" : "viagens"}`}{h.extra && ", extra"}
                         </span>
                         {/* Nos dias vizinhos, escondidos, a palavra é só desenho: a busca e o leitor de tela acham apenas o dia escolhido. */}
                         {texto && (d === dia ? <b>{texto}</b> : <b data-texto={texto} />)}
@@ -128,7 +129,7 @@ export const Horarios = () => {
           </div>
         ))}
       </div>
-      <small>Horários do projeto, de 2023. Confira os atuais com o campus. Não há viagens no fim de semana.</small>
+      <small><Fonte /> Não há viagens no fim de semana.</small>
     </>
   );
 };

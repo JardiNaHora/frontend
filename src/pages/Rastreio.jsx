@@ -4,6 +4,7 @@ import L from "leaflet";
 import api from "../services/api";
 import { Erro } from "../components/Erro";
 import { Folha } from "../components/Folha";
+import { Fonte } from "../components/Fonte";
 import { Linha } from "../components/Linha";
 import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
@@ -187,7 +188,7 @@ export const Rastreio = ({ demonstracao }) => {
               );
             })}
           </dl>
-          <small>Horários do projeto, de 2023. Confira os atuais com o campus.</small>
+          <small><Fonte /></small>
         </section>
         <div className="palco" {...(coberto ? { inert: "" } : {})}>
           <div className="mapa" ref={caixa} role="region" aria-label="Mapa com a posição da Jardineira" />

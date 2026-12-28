@@ -78,6 +78,7 @@ main:has(.rastreio) > .faixa { border-radius: 0; border-width: 0; }
 .placa h1 { font-size: 27px; }
 .placa h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .placa p, .placa small { color: inherit; font-size: 15px; line-height: 1.3; }
+.placa small a { color: inherit; }
 .placa .erro { font-weight: 600; }
 .placa .falha button, .ver { min-height: 44px; border-color: #fff; color: #fff; }
 .ver { justify-self: start; }

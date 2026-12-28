@@ -19,7 +19,7 @@ npm test
 | Tela | Quem usa | Origem dos dados |
 | --- | --- | --- |
 | Rastreio (`/home`; sem login em `/demonstracao`) | Todos | API, `GET /position` |
-| Horários | Todos | Quadro de 2023, em `src/services/horarios.js` |
+| Horários | Todos | Site do campus, copiado em `src/services/horarios.js`. Ao conferir de novo, mude também a data em `src/components/Fonte.jsx` |
 | Avisos | Todos | API, `/api/notifications`. "Marcar como lido" só é enviado quando a pessoa segue em frente, para dar tempo de desfazer |
 | Histórico de viagens | Todos | API, `/travel/byDateRange` |
 | Relatório, com PDF | Administração | API, `/travel/byDateRange` |

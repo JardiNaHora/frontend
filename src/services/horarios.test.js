@@ -19,8 +19,8 @@ test("a semana vai de segunda a sexta; no fim de semana mostra a próxima", () =
 
 test("diz se o horário já começou ou qual é o próximo", () => {
   expect(proximoHorario({ dia: quarta, hora: "07:30" })).toMatchObject({ inicio: "07:00", agora: true });
-  expect(proximoHorario({ dia: quarta, hora: "08:00" })).toMatchObject({ inicio: "09:45", agora: false });
-  expect(proximoHorario({ dia: quarta, hora: "08:00" }, [], "CAMPUS")).toMatchObject({ inicio: "13:00" });
+  expect(proximoHorario({ dia: quarta, hora: "08:15" })).toMatchObject({ inicio: "09:45", agora: false });
+  expect(proximoHorario({ dia: quarta, hora: "08:15" }, [], "CAMPUS")).toMatchObject({ inicio: "10:00" });
 });
 
 test("depois da última viagem, aponta o próximo dia útil", () => {
@@ -33,8 +33,8 @@ test("ocorrências cancelam ou acrescentam só nos dias marcados", () => {
   const dia = horariosDoDia(quarta, [cancelar, extra]);
   expect(dia.filter((h) => h.cancelado).map((h) => h.inicio)).toEqual(["07:00", "09:45"]);
   expect(dia[dia.length - 1]).toMatchObject({ inicio: "22:00", extra: true });
-  expect(horariosDoDia("2026-12-24", [cancelar, extra])).toHaveLength(9);
-  expect(proximoHorario({ dia: quarta, hora: "06:00" }, [cancelar])).toMatchObject({ inicio: "11:45" });
+  expect(horariosDoDia("2026-12-24", [cancelar, extra])).toHaveLength(10);
+  expect(proximoHorario({ dia: quarta, hora: "06:00" }, [cancelar])).toMatchObject({ inicio: "10:00" });
 });
 
 test("cancela o horário que o intervalo atinge só em parte", () => {
@@ -45,7 +45,7 @@ test("cancela o horário que o intervalo atinge só em parte", () => {
 test("recusa ocorrência que não mudaria nada", () => {
   const base = { tipo: "REMOVER", de: quarta, ate: quarta, inicio: "07:00", fim: "08:00" };
   expect(problemaDaOcorrencia(base)).toBeNull();
-  expect(problemaDaOcorrencia({ ...base, inicio: "08:00", fim: "09:00" }).campo).toBe("inicio");
+  expect(problemaDaOcorrencia({ ...base, inicio: "08:15", fim: "09:00" }).campo).toBe("inicio");
   expect(problemaDaOcorrencia({ ...base, tipo: "ADICIONAR", de: sabado, ate: "2026-12-27" }).campo).toBe("de");
   expect(problemaDaOcorrencia({ ...base, de: sabado, ate: "2026-12-28" })).toBeNull();
 });

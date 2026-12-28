@@ -101,11 +101,12 @@ describe("rastreio", () => {
     expect(screen.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
     expect(screen.getByRole("link", { name: "Política de privacidade" })).toBeInTheDocument();
     expect(screen.getByText(/recebe o seu endereço IP/)).toBeInTheDocument();
-    expect(screen.getByText("Horários do projeto, de 2023. Confira os atuais com o campus.")).toBeInTheDocument();
+    expect(screen.getByText(/Horários do site do campus, vistos em 27\/12\/2026\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a fonte" })).toHaveAttribute("href", "https://portal.ifce.edu.br/campus/maracanau/o-campus/");
   });
   test.each([
     ["entre duas viagens", TERCA],
-    ["um minuto antes", "2026-12-22T11:44:00-03:00"],
+    ["um minuto antes", "2026-12-22T11:39:00-03:00"],
     ["quando a viagem termina", "2026-12-22T12:20:00-03:00"],
     ["no fim de semana", SABADO],
   ])("%s, o ônibus simulado não aparece", async (_, quando) => {
@@ -198,7 +199,7 @@ describe("rastreio", () => {
     escondida.mockRestore();
   });
   test.each([
-    [TERCA, /13:00/, /11:45/, /hoje/i, /hoje/i],
+    [TERCA, /13:00/, /11:40/, /hoje/i, /hoje/i],
     ["2026-12-22T11:50:00-03:00", /13:00/, /12:20/, /hoje/i, /agora/i],
     ["2026-12-22T22:30:00-03:00", /07:00/, /09:45/, /23/, /23/],
     [SABADO, /07:00/, /09:45/, /segunda.*28/i, /segunda.*28/i],
@@ -229,18 +230,22 @@ describe("horários", () => {
     expect(await screen.findByText(/terça-feira, 22 de dezembro, hoje/i)).toBeInTheDocument();
     expect(dias()).toHaveLength(5);
     expect(dias()[1]).toBeChecked();
-    expect(screen.getByText("Próximo").closest("li")).toHaveTextContent(/11:45.*12:20.*4 viagens/);
+    expect(screen.getByText("Próximo").closest("li")).toHaveTextContent(/11:40.*até 12:20Próximo$/);
     const campus = screen.getByRole("heading", { name: "Para o campus" }).closest("section");
-    expect(within(campus).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(campus).getAllByRole("listitem")).toHaveLength(4);
     const metro = screen.getByRole("heading", { name: "Para o metrô" }).closest("section");
     expect(within(metro).getAllByRole("listitem")).toHaveLength(6);
-    expect(metro).toHaveTextContent(/1 viagem(?!n)/);
-    expect(screen.getByText("Horários do projeto, de 2023. Confira os atuais com o campus. Não há viagens no fim de semana.")).toBeInTheDocument();
+    // Igual ao site do campus. Ele não diz quantas viagens há em cada horário, e a tela também não.
+    const horas = (secao) => within(secao).getAllByRole("listitem").map((li) => li.textContent.match(/^(\d\d:\d\d)até (\d\d:\d\d)/).slice(1).join("-"));
+    expect(horas(metro)).toEqual(["09:45-10:00", "11:40-12:20", "15:30-16:15", "17:00-18:05", "20:10-20:35", "21:45-22:00"]);
+    expect(horas(campus)).toEqual(["07:00-08:15", "10:00-10:15", "13:00-13:40", "18:20-18:30"]);
+    expect(metro).not.toHaveTextContent(/viage/);
+    expect(screen.getByText(/Horários do site do campus, vistos em 27\/12\/2026\..*Não há viagens no fim de semana\./)).toBeInTheDocument();
   });
   test("durante a viagem, diz Agora", async () => {
     irPara("2026-12-22T11:50:00-03:00");
     abrir("/viagens");
-    expect((await screen.findByText("Agora")).closest("li")).toHaveTextContent("11:45");
+    expect((await screen.findByText("Agora")).closest("li")).toHaveTextContent("11:40");
   });
   test("troca de dia e de semana", async () => {
     abrir("/viagens");
@@ -267,7 +272,7 @@ describe("horários", () => {
     fireEvent.click(botao("Registrar ocorrência"));
     fireEvent.click(await screen.findByRole("link", { name: "Ver os horários" }));
     const campus = (await screen.findByRole("heading", { name: "Para o campus" })).closest("section");
-    expect(within(campus).getAllByRole("listitem")[3]).toHaveTextContent(/22:00.*22:10.*2 viagens, extra/);
+    expect(within(campus).getAllByRole("listitem")[4]).toHaveTextContent(/22:00.*22:10.*2 viagens, extra/);
   });
 });
 
@@ -388,7 +393,7 @@ describe("ocorrência", () => {
   test("validações levam ao campo com problema", async () => {
     abrir("/ocorrencia");
     await screen.findByLabelText("Do dia");
-    mudar("Das", "08:00"); mudar("Às", "09:00"); mudar("Motivo", "Teste");
+    mudar("Das", "08:15"); mudar("Às", "09:00"); mudar("Motivo", "Teste");
     registrar();
     expect(screen.getByRole("alert")).toHaveTextContent("Não há viagens nesse intervalo. Confira os horários.");
     expect(screen.getByLabelText("Das")).toHaveFocus();
