@@ -2,7 +2,11 @@
 
 ## Andamento
 
-Branch de trabalho `claude/peaceful-johnson-4d5tru`, no painel e na API. Nada publicado.
+Branch de trabalho `claude/peaceful-johnson-4d5tru`, no painel e na API.
+
+**Publicado em 28/12/2026, com aprovação:** a demonstração, no commit `bce3aed` do painel. A API foi para o branch `demonstracao`, no commit `4c2b64c`, e não está no ar.
+
+Para voltar atrás: reverter, no branch `demonstracao`, as mudanças feitas depois de `fa32566` (painel) ou de `38c25af` (API). No painel, o envio gera a demonstração de novo.
 
 | Etapa | Situação |
 | --- | --- |
@@ -28,7 +32,7 @@ Revisão feita em 28/12/2026 por um agente que só lê: oito defeitos, todos cor
 
 ## Depende da equipe
 
-- Aprovar a publicação da demonstração e a entrada das mudanças da API.
+- Levar as mudanças para o branch `development`, por PR.
 - Trocar o endereço em **About > Website**, no repositório do painel, por <https://jardinahora.github.io/frontend/>. O atual abre um site que não é do projeto.
 - Dados pessoais da equipe em três arquivos do branch `development` e no histórico do Git. A versão nova não os tem. Apagar do histórico reescreve o repositório de todos: a equipe decide.
 - Escolher a hospedagem.
