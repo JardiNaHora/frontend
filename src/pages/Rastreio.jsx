@@ -173,7 +173,7 @@ export const Rastreio = ({ demonstracao }) => {
     if (!principal) return undefined;
     const outros = frota.filter((v) => naRua(v) && v.vehicleId !== principal).map((v) =>
       L.marker([v.latitude, v.longitude], { icon: icone(), keyboard: false, alt: v.vehicleName })
-        .bindTooltip(v.vehicleName, { permanent: true, direction: "right", offset: [26, 0] })
+        .bindTooltip(v.vehicleName, { permanent: true, direction: "top", offset: [0, -26] })
         .addTo(mapaRef.current));
     return () => outros.forEach((marca) => marca.remove());
   }, [frota, principal]);

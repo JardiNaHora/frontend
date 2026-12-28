@@ -3,7 +3,8 @@ import api from "./api";
 export const buscarVeiculos = () => api.get("/vehicle?size=200&sort=name").then(({ data }) => data.content || []);
 
 // A última posição conhecida de cada veículo. Só para quem entrou.
-export const buscarFrota = () => api.get("/vehicle/all/current-locations").then(({ data }) => data || []);
+export const buscarFrota = () => api.get("/vehicle/all/current-locations").then(({ data }) =>
+  [...(data || [])].sort((a, b) => (a.vehicleName || "").localeCompare(b.vehicleName || "", "pt-BR", { numeric: true })));
 
 const tempo = (segundos) => {
   const minutos = Math.max(1, Math.round(segundos / 60));
