@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { Erro } from "../components/Erro";
-import { dataCompleta } from "../services/datas";
-import { agoraNoCampus } from "../services/horarios";
+import { diaEHora } from "../services/datas";
 import { fetchNotifications, fetchUnreadCount, markNotificationAsRead } from "../services/notifications";
 import { contouAvisos, segurou, soltou } from "../store";
 
@@ -100,7 +99,7 @@ export const Avisos = () => {
             <div>
               <h2>{!aviso.read && <span className="etiqueta">Novo</span>} {aviso.title || "Aviso"}</h2>
               <p>{aviso.message}</p>
-              {aviso.sendDate && <small>{dataCompleta(agoraNoCampus(new Date(aviso.sendDate)).dia)}</small>}
+              {aviso.sendDate && <small>{diaEHora(aviso.sendDate)}</small>}
             </div>
             {(!aviso.read || podeDesfazer(aviso)) && (
               <button type="button" id={`aviso-${aviso.id}`} onClick={(e) => {

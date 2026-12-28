@@ -99,7 +99,7 @@ describe("rastreio", () => {
     expect(botao("Aproximar")).toBeInTheDocument();
     expect(botao("Afastar")).toBeInTheDocument();
     expect(container.querySelector(".leaflet-tile")).toBeNull();
-    fireEvent.click(botao("Mostrar as ruas"));
+    fireEvent.click(botao("Mostrar o mapa completo"));
     expect(container.querySelector(".leaflet-tile")).not.toBeNull();
     expect(screen.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
     expect(screen.getByRole("link", { name: "Política de privacidade" })).toBeInTheDocument();
@@ -204,7 +204,7 @@ describe("rastreio", () => {
   test.each([
     [TERCA, /13:00/, /11:40/, /hoje/i, /hoje/i],
     ["2026-12-22T11:50:00-03:00", /13:00/, /12:20/, /hoje/i, /agora/i],
-    ["2026-12-22T22:30:00-03:00", /07:00/, /09:45/, /23/, /23/],
+    ["2026-12-22T22:30:00-03:00", /07:00/, /09:45/, /amanhã/, /amanhã/],
     [SABADO, /07:00/, /09:45/, /segunda.*28/i, /segunda.*28/i],
   ])("próximas viagens em %s", async (quando, campus, metro, diaCampus, diaMetro) => {
     irPara(quando);
@@ -285,7 +285,9 @@ describe("avisos", () => {
     expect(await screen.findAllByText("Novo")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: /Marcar como lido/ })).toHaveLength(2);
     expect(screen.getByText("Ela está no IFCE Maracanaú.")).toBeInTheDocument();
-    expect(screen.getAllByText("22/12/2026")).toHaveLength(2);
+    expect(screen.getByText("Hoje, 10:27")).toBeInTheDocument();
+    expect(screen.getByText("Hoje, 10:21")).toBeInTheDocument();
+    expect(screen.getByText("Ontem, 10:30")).toBeInTheDocument();
     fireEvent.click(botao(/Marcar como lido.*A Jardineira está chegando/));
     expect(await screen.findByText("“A Jardineira está chegando” marcado como lido.")).toHaveAttribute("role", "status");
     fireEvent.click(await screen.findByRole("button", { name: /Marcar como lido/ }));
@@ -796,7 +798,7 @@ describe("menu, mapa e lista de ocorrências", () => {
     irPara(EM_VIAGEM);
     const { container } = abrir("/home");
     await screen.findByText(/(Indo|Voltando) para/);
-    fireEvent.click(botao("Mostrar as ruas"));
+    fireEvent.click(botao("Mostrar o mapa completo"));
     const pedaco = await waitFor(() => { const img = container.querySelector(".leaflet-tile"); expect(img).not.toBeNull(); return img; });
     expect(screen.queryByText(/O fundo do mapa não carregou/)).toBeNull();
     fireEvent.error(pedaco);
@@ -1044,12 +1046,12 @@ describe("sem sinal, ruas e onde eu estou", () => {
     // Tela larga: o aviso já está aberto. O botão fecha e abre.
     expect(botao("Ruas")).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(botao("Ruas"));
-    expect(screen.queryByRole("button", { name: "Mostrar as ruas" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mostrar o mapa completo" })).toBeNull();
     fireEvent.click(botao("Ruas"));
-    expect(screen.getByText("As imagens das ruas vêm do OpenStreetMap, que recebe o seu IP.")).toBeInTheDocument();
+    expect(screen.getByText("O mapa completo vem do OpenStreetMap, que recebe o seu IP.")).toBeInTheDocument();
     expect(um.container.querySelector(".leaflet-tile")).toBeNull();
-    fireEvent.click(botao("Mostrar as ruas"));
-    expect(screen.queryByRole("button", { name: "Mostrar as ruas" })).toBeNull();
+    fireEvent.click(botao("Mostrar o mapa completo"));
+    expect(screen.queryByRole("button", { name: "Mostrar o mapa completo" })).toBeNull();
     expect(botao("Ruas")).toHaveFocus();
     expect(botao("Ruas")).toHaveAttribute("aria-pressed", "true");
     um.unmount();
@@ -1486,7 +1488,7 @@ describe("crítica do painel", () => {
     const extra = { ...cancelamento("11:40", "12:00"), id: "extra", type: "ADD", destination: "METRO", numberOfTrips: 1, createdAt: "2026-12-22T09:00:00Z" };
     servidor({ "/special-occurrence": () => [extra, cancelamento("11:00", "12:30")] });
     abrir("/home");
-    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/até 16:15\s*11:40 cancelada$/));
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/até 16:15\s*em 5 h\s*11:40 cancelada$/));
   });
   test("a posição simulada continua marcada como simulada quando o servidor cai", async () => {
     irPara(EM_VIAGEM);
@@ -1525,4 +1527,80 @@ describe("crítica do painel", () => {
       expect(screen.getByText("Última posição às 11:49").parentElement).toHaveTextContent(/há \d+ s: perto do metrô\.$/);
       await waitFor(() => expect(container.querySelectorAll(".onibus")).toHaveLength(noMapa));
     });
+  test("durante a viagem, o cartão mostra a seguinte; antes dela, quanto falta", async () => {
+    irPara(EM_VIAGEM);
+    const um = abrir("/home");
+    await screen.findByText("Próximas viagens");
+    expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora.*até 12:20.*Depois, 15:30/);
+    expect(viagemPara("Para o campus")).toHaveTextContent(/13:00.*hoje, até 13:40.*em 1 h 10 min/);
+    um.unmount();
+    // A última do dia: a seguinte é de amanhã.
+    irPara("2026-12-22T21:50:00-03:00");
+    abrir("/home");
+    await screen.findByText("Próximas viagens");
+    expect(viagemPara("Para o metrô")).toHaveTextContent(/Agora.*Depois, amanhã, 09:45/);
+    expect(viagemPara("Para o campus")).not.toHaveTextContent(/ em \d/);
+  });
+  test("a seguinte pula a viagem cancelada e diz qual foi", async () => {
+    irPara(EM_VIAGEM);
+    servidor({ "/special-occurrence": () => [cancelamento("15:00", "16:00")] });
+    abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent(/Depois, 17:00.*15:30 cancelada/));
+  });
+  test("quanto falta continua contando sem nenhuma posição", async () => {
+    irPara("2026-12-22T12:30:00-03:00");
+    servidor({ "/position": () => "" });
+    abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o campus")).toHaveTextContent("em 30 min"));
+    irPara("2026-12-22T12:35:00-03:00");
+    await waitFor(() => expect(viagemPara("Para o campus")).toHaveTextContent("em 25 min"), { timeout: 12000 });
+  }, 15000);
+  test("Dia inteiro preenche as horas, e outro toque devolve as de antes", async () => {
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Das");
+    mudar("Das", "10:00");
+    const dia = () => botao("Dia inteiro, das 07:00 às 22:00");
+    fireEvent.click(dia());
+    expect([screen.getByLabelText("Das").value, screen.getByLabelText("Às").value]).toEqual(["07:00", "22:00"]);
+    expect(dia()).toHaveAttribute("aria-pressed", "true");
+    const previa = screen.getByRole("region", { name: "Como o dia vai ficar" });
+    expect(within(previa).getAllByText("Cancelado")).toHaveLength(10);
+    fireEvent.click(dia());
+    expect([screen.getByLabelText("Das").value, screen.getByLabelText("Às").value]).toEqual(["10:00", ""]);
+    expect(dia()).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByLabelText("Acrescentar viagens"));
+    expect(screen.queryByRole("button", { name: /Dia inteiro/ })).toBeNull();
+  });
+  test("Dia inteiro acompanha o período e guarda as horas digitadas no rascunho", async () => {
+    servidor({ "/special-occurrence": () => [{ ...cancelamento("22:10", "22:40"), type: "ADD", startDate: "2026-12-23", endDate: "2026-12-23", destination: "CAMPUS", numberOfTrips: 1 }] });
+    const um = abrir("/ocorrencia");
+    await screen.findByText(/^Acrescenta 1 viagem/);
+    mudar("Das", "10:00"); mudar("Às", "12:00");
+    fireEvent.click(botao("Dia inteiro, das 07:00 às 22:00"));
+    mudar("Até o dia", "2026-12-23");
+    expect(screen.getByLabelText("Às")).toHaveValue("22:40");
+    um.unmount();
+    abrir("/ocorrencia");
+    fireEvent.click(await screen.findByRole("button", { name: "Dia inteiro, das 07:00 às 22:40", pressed: true }));
+    expect([screen.getByLabelText("Das").value, screen.getByLabelText("Às").value]).toEqual(["10:00", "12:00"]);
+    // Quem digita as mesmas horas não as perde no primeiro toque.
+    mudar("Das", "07:00"); mudar("Às", "22:40");
+    fireEvent.click(await screen.findByRole("button", { name: "Dia inteiro, das 07:00 às 22:40", pressed: false }));
+    expect(screen.getByLabelText("Das")).toHaveValue("07:00");
+  });
+  test("na demonstração, a hora dos avisos acompanha o horário simulado", async () => {
+    irPara("2026-12-22T19:30:00-03:00");
+    const ficticias = respostasFicticias();
+    const primeira = async () => (await ficticias({ method: "get", url: "/api/notifications" })).data.content[0].sendDate;
+    expect(await primeira()).toBe("2026-12-22T22:27:00.000Z");
+    irPara("2026-12-22T11:50:00-03:00");
+    expect(await primeira()).toBe("2026-12-22T14:47:00.000Z");
+  });
+  test("o mapa abre com o desenho das ruas e o crédito, sem pedir imagens", async () => {
+    const { container } = abrir("/home");
+    await screen.findByText("Próximas viagens");
+    for (const parte of ["rio", "rua", "avenida", "trilho"]) expect(container.querySelector(`.desenho-${parte}`)).not.toBeNull();
+    expect(container.querySelector(".leaflet-tile")).toBeNull();
+    expect(screen.getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
+  });
 });

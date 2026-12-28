@@ -1,4 +1,4 @@
-import { agoraNoCampus, diasUteis, horariosDoDia, problemaDaOcorrencia, proximoHorario } from "./horarios";
+import { agoraNoCampus, diaInteiro, diasUteis, faltam, horariosDoDia, problemaDaOcorrencia, proximoHorario } from "./horarios";
 
 const quarta = "2026-12-23";
 const sabado = "2026-12-26";
@@ -48,4 +48,19 @@ test("recusa ocorrência que não mudaria nada", () => {
   expect(problemaDaOcorrencia({ ...base, inicio: "08:15", fim: "09:00" }).campo).toBe("inicio");
   expect(problemaDaOcorrencia({ ...base, tipo: "ADICIONAR", de: sabado, ate: "2026-12-27" }).campo).toBe("de");
   expect(problemaDaOcorrencia({ ...base, de: sabado, ate: "2026-12-28" })).toBeNull();
+});
+
+test("diz quanto falta em horas e minutos", () => {
+  expect(["15:30", "14:50", "16:20"].map((inicio) => faltam(inicio, "14:20"))).toEqual(["em 1 h 10 min", "em 30 min", "em 2 h"]);
+});
+
+test("o dia inteiro inclui as viagens extras do período", () => {
+  const extra = { tipo: "ADICIONAR", de: quarta, ate: quarta, inicio: "22:10", fim: "22:40" };
+  expect(diaInteiro([extra], quarta, quarta)).toEqual({ inicio: "07:00", fim: "22:40" });
+  expect(diaInteiro([extra], "2026-12-24", "2026-12-24")).toEqual({ inicio: "07:00", fim: "22:00" });
+});
+
+test("a viagem seguinte ainda não começou, mesmo que outra em andamento acabe depois", () => {
+  const extra = { tipo: "ADICIONAR", de: quarta, ate: quarta, inicio: "11:45", fim: "12:40", destino: "METRO", viagens: 1 };
+  expect(proximoHorario({ dia: quarta, hora: "11:50" }, [extra], "METRO", true).inicio).toBe("15:30");
 });

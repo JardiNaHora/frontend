@@ -234,10 +234,11 @@ test("UC19 Ver onde eu estou no mapa", async ({ page, context }) => {
 test("UC20 Ver as ruas só depois do aviso, e poder voltar atrás", async ({ page }) => {
   await page.goto(`${DEMO}/home`);
   await titulo(page, "Sem viagem agora");
+  await expect(page.locator(".desenho-avenida").first()).toBeVisible();
   await botao(page, "Ruas").click();
   await expect(page.getByText(/OpenStreetMap, que recebe o seu IP\./)).toBeVisible();
   expect(page.aoMapa).toEqual([]);
-  await botao(page, "Mostrar as ruas").click();
+  await botao(page, "Mostrar o mapa completo").click();
   await expect.poll(() => page.aoMapa.length).toBeGreaterThan(0);
   await page.reload();
   await expect(page.locator(".leaflet-tile").first()).toBeAttached();

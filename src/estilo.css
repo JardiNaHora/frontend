@@ -13,6 +13,8 @@
   --fina: #d3ded4;
   --verde: #0b5128;
   --erro: #a3211a;
+  --rua: #bccabf;
+  --agua: #b5d6e4;
   --topo: 48px;
   --menu: 64px;
   --faixa: 0px;
@@ -28,6 +30,8 @@
     --fina: #2d4535;
     --verde: #8fdcab;
     --erro: #ffb0a6;
+    --rua: #40604c;
+    --agua: #1f4a5c;
   }
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -97,10 +101,16 @@ p.recado { padding: 8px 12px; }
 #saidas dt { font-weight: 600; line-height: 1.2; }
 #saidas dd { line-height: 1.25; }
 #saidas .cancelada { display: block; margin-top: 4px; }
+#saidas .a-mais { display: block; font-weight: 600; }
 #saidas .hora { display: block; white-space: nowrap; font-size: clamp(44px, 14vw, 60px); line-height: 1.04; font-variant-numeric: tabular-nums; }
 #saidas .primeiro { background: var(--destaque); border-color: var(--destaque); color: var(--preto); }
 .palco { position: relative; overflow: hidden; }
 .mapa { position: absolute; inset: 0; background: var(--fundo); z-index: 0; font: inherit; }
+/* Desenho das ruas, guardado no painel */
+.mapa .leaflet-desenho-pane path { fill: none; stroke: var(--fina); }
+.mapa path.desenho-avenida { stroke: var(--rua); }
+.mapa path.desenho-rio { stroke: var(--agua); }
+.mapa path.desenho-trilho { stroke: var(--linha); stroke-dasharray: 8 6; stroke-linecap: butt; }
 /* Tema escuro: as mesmas imagens do mapa, com as cores invertidas. Só o fundo muda. */
 @media (prefers-color-scheme: dark) { .mapa .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); } }
 .mapa.leaflet-touch-drag.leaflet-touch-zoom, .mapa.leaflet-container { touch-action: pan-y; }
@@ -151,6 +161,8 @@ form { display: grid; gap: 16px; justify-items: start; }
 .campo { display: grid; gap: 5px; align-content: end; width: 100%; }
 .curto { max-width: 260px; }
 .inteiro { grid-column: 1 / -1; }
+.dia-inteiro { justify-self: start; }
+.dia-inteiro[aria-pressed="true"] { background: var(--destaque); color: var(--preto); }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .rascunho { font-size: 15px; color: var(--suave); }
 .rascunho button { min-height: 44px; padding: 6px 12px; font-size: 15px; }

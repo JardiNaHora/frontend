@@ -8,9 +8,10 @@ import { Fonte } from "../components/Fonte";
 import { Linha } from "../components/Linha";
 import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
-import { agoraNoCampus, canceladasAntes, DESTINOS, horariosDoDia, proximoHorario } from "../services/horarios";
+import { agoraNoCampus, canceladasAntes, DESTINOS, faltam, horariosDoDia, proximoHorario, somarDias } from "../services/horarios";
 import { esquecer, guardar, ler } from "../services/local";
 import { CAMPUS, METRO } from "../services/mapa";
+import { AVENIDAS, RIO, RUAS, TRILHO } from "../services/ruas";
 import { useOcorrencias } from "../services/ocorrencias";
 import { buscarPosicao, ehAtual, haQuanto, horaDaPosicao, lugarDoOnibus } from "../services/posicao";
 import { simularHorario, useHorarioSimulado } from "../services/relogio";
@@ -26,11 +27,18 @@ const PARADAS = [
 const ONIBUS = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 18h38q6 0 7 6l3 13v9H8z" fill="#ffd23f"/><path d="M13 23h9v10h-9zm13 0h9v10h-9zm13 0h7l3 10H39z" fill="#0b5128"/><circle cx="20" cy="46" r="6" fill="#fff"/><circle cx="45" cy="46" r="6" fill="#fff"/></svg>`;
 const LUGAR = { METRO: "o metrô", CAMPUS: "o campus" };
 
+// O desenho das ruas fica embaixo das imagens do mapa e não recebe toque.
+const DESENHO = [["rio", RIO, 9], ["rua", RUAS, 3], ["avenida", AVENIDAS, 7], ["trilho", TRILHO, 3]];
+const CREDITO = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const nomeDoDia = (dia, hoje) => {
+  if (dia === hoje) return "hoje";
+  if (dia === somarDias(hoje, 1)) return "amanhã";
+  return `${dataPorExtenso(dia).split(",")[0]}, ${dataCurta(dia)}`;
+};
 // A hora fica em destaque; o dia vem embaixo, menor.
 const diaDaViagem = (horario, hoje) => {
   if (horario.agora) return `até ${horario.fim}`;
-  if (horario.dia === hoje) return `hoje, até ${horario.fim}`;
-  return `${dataPorExtenso(horario.dia).split(",")[0]}, ${dataCurta(horario.dia)}, até ${horario.fim}`;
+  return `${nomeDoDia(horario.dia, hoje)}, até ${horario.fim}`;
 };
 const SETAS = [["cima", 0, -1, "↑"], ["a esquerda", -1, 0, "←"], ["a direita", 1, 0, "→"], ["baixo", 0, 1, "↓"]];
 
@@ -111,6 +119,9 @@ export const Rastreio = ({ demonstracao }) => {
     };
     elemento.addEventListener("touchstart", tocou, { passive: false });
     elemento.addEventListener("touchmove", arrastou, { passive: false });
+    mapa.createPane("desenho").style.zIndex = 150;
+    for (const [nome, linhas, weight] of DESENHO)
+      L.polyline(linhas, { pane: "desenho", className: `desenho-${nome}`, weight, interactive: false, attribution: CREDITO }).addTo(mapa);
     for (const { nome, em, lado, recuo } of PARADAS) {
       L.circleMarker(em, { radius: 10, color: "#0B5128", weight: 5, fillColor: "#fff", fillOpacity: 1, interactive: false })
         .bindTooltip(nome, { permanent: true, direction: lado, offset: recuo })
@@ -159,7 +170,7 @@ export const Rastreio = ({ demonstracao }) => {
     if (!ruas) return undefined;
     const fundo = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      attribution: CREDITO,
     });
     // Avisa só quando nenhum pedaço do mapa chegou.
     let chegou = false;
@@ -235,6 +246,9 @@ export const Rastreio = ({ demonstracao }) => {
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   };
 
+  // "em 1 h 10 min" conta mesmo quando nenhuma posição chega.
+  const [, contar] = useState(0);
+  useEffect(() => { const relogio = setInterval(() => contar((n) => n + 1), INTERVALO_DA_FROTA); return () => clearInterval(relogio); }, []);
   const agora = agoraNoCampus();
   const primeiro = proximoHorario(agora, ocorrencias);
   // A posição simulada anda o dia todo: fora das viagens, ela não aparece. Uma posição real aparece sempre.
@@ -301,11 +315,13 @@ export const Rastreio = ({ demonstracao }) => {
           <dl id="saidas">
             {["METRO", "CAMPUS"].map((destino) => {
               const horario = proximoHorario(agora, ocorrencias, destino);
-              const canceladas = textoDasCanceladas(canceladasAntes(agora, ocorrencias, destino), agora.dia);
+              const depois = horario?.agora && proximoHorario(agora, ocorrencias, destino, true);
+              const hoje = horario && !horario.agora && horario.dia === agora.dia;
+              const canceladas = textoDasCanceladas(canceladasAntes(agora, ocorrencias, destino, horario?.agora), agora.dia);
               return (
                 <div key={destino} className={horario && ehPrimeiro(horario, horario.dia) ? "primeiro" : ""}>
                   <dt>{DESTINOS[destino]}</dt>
-                  <dd>{horario ? <><b className="hora">{horario.agora ? "Agora" : horario.inicio}</b> {diaDaViagem(horario, agora.dia)}</> : "Sem viagens nos próximos dias"}{canceladas && <b className="cancelada">{canceladas}</b>}</dd>
+                  <dd>{horario ? <><b className="hora">{horario.agora ? "Agora" : horario.inicio}</b> {diaDaViagem(horario, agora.dia)}</> : "Sem viagens nos próximos dias"}{hoje && <b className="a-mais">{faltam(horario.inicio, agora.hora)}</b>}{depois && <b className="a-mais">Depois, {depois.dia === agora.dia ? "" : `${nomeDoDia(depois.dia, agora.dia)}, `}{depois.inicio}</b>}{canceladas && <b className="cancelada">{canceladas}</b>}</dd>
                 </div>
               );
             })}
@@ -330,8 +346,8 @@ export const Rastreio = ({ demonstracao }) => {
             <p role="status" className={eu ? "recado" : "oculto"}>{eu?.texto}</p>
             {convite && !ruas && (
               <div className="recado">
-                <p>As imagens das ruas vêm do OpenStreetMap, que recebe o seu IP.</p>
-                <button type="button" onClick={mostrarRuas}>Mostrar as ruas</button>
+                <p>O mapa completo vem do OpenStreetMap, que recebe o seu IP.</p>
+                <button type="button" onClick={mostrarRuas}>Mostrar o mapa completo</button>
               </div>
             )}
           </div>
@@ -355,7 +371,7 @@ export const Rastreio = ({ demonstracao }) => {
           </section>
         )}
         <small className="privacidade">
-          As imagens das ruas vêm do OpenStreetMap, que recebe o seu endereço IP quando elas aparecem.{" "}
+          O mapa completo vem do OpenStreetMap, que recebe o seu endereço IP quando você pede para vê-lo.{" "}
           <a href="https://osmfoundation.org/wiki/Privacy_Policy">Política de privacidade</a>
         </small>
       </div>
