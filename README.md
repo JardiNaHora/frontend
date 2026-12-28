@@ -23,7 +23,7 @@ npm test
 | Avisos | Todos | API, `/api/notifications`. "Marcar como lido" só é enviado quando a pessoa segue em frente, para dar tempo de desfazer |
 | Histórico de viagens | Todos | API, `/travel/byDateRange` |
 | Relatório, com PDF | Administração | API, `/travel/byDateRange` |
-| Ocorrência | Administração | Só na memória da página: a API ainda não guarda. Dá para listar e apagar até recarregar |
+| Ocorrência | Administração | API, `/special-occurrence`. Muda os horários que todos veem depois de entrar. Precisa da API com essa rota |
 | Veículo e Cadastros | Administração | API |
 
 A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a API.

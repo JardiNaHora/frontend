@@ -1,4 +1,4 @@
-import { configureStore, createSlice, nanoid } from "@reduxjs/toolkit";
+import { configureStore, createSlice } from "@reduxjs/toolkit";
 
 const sessao = createSlice({
   name: "sessao",
@@ -15,22 +15,26 @@ const sessao = createSlice({
   },
 });
 
+// A API omite os zeros do fim: "10:00:00Z", "10:00:00.5Z". Com nove casas, a comparação de texto vale.
+const instante = (texto) => {
+  const [segundos, fracao = ""] = texto.replace("Z", "").split(".");
+  return segundos + fracao.padEnd(9, "0");
+};
+
 const ocorrencias = createSlice({
   name: "ocorrencias",
   initialState: [],
   reducers: {
-    registrou: {
-      prepare: (ocorrencia) => ({ payload: { ...ocorrencia, id: nanoid() } }),
-      reducer: (state, { payload }) => [...state, payload],
-    },
+    carregou: (_, { payload }) => payload,
+    // Na ordem de registro: ela muda o resultado quando duas ocorrências se cruzam.
+    registrou: (state, { payload }) =>
+      [...state.filter((o) => o.id !== payload.id), payload].sort((a, b) => (instante(a.criada) < instante(b.criada) ? -1 : 1)),
     apagou: (state, { payload }) => state.filter((ocorrencia) => ocorrencia.id !== payload),
-    // Volta ao mesmo lugar: a ordem muda o resultado quando duas ocorrências se cruzam.
-    devolveu: (state, { payload: { ocorrencia, lugar } }) => [...state.slice(0, lugar), ocorrencia, ...state.slice(lugar)],
   },
 });
 
 export const { entrou, saiu, falhou, contouAvisos, segurou, soltou } = sessao.actions;
-export const { registrou, apagou, devolveu } = ocorrencias.actions;
+export const { carregou, registrou, apagou } = ocorrencias.actions;
 
 export const criarStore = () =>
   configureStore({ reducer: { sessao: sessao.reducer, ocorrencias: ocorrencias.reducer } });

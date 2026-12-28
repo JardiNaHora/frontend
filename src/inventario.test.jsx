@@ -418,14 +418,14 @@ describe("ocorrência", () => {
     expect(screen.getByLabelText("Número de viagens")).toHaveAttribute("min", "1");
     expect(screen.getByLabelText("Número de viagens")).toHaveAttribute("max", "99");
     expect(screen.getByLabelText("Até o dia")).toHaveAttribute("min", "2026-12-22");
-    expect(screen.getByText("Vale só neste navegador, até recarregar a página. A API ainda não guarda ocorrências.")).toBeInTheDocument();
+    expect(screen.getByText("Quem entra no painel vê a mudança nos horários.")).toBeInTheDocument();
   });
   test("depois de registrar, confirma e limpa", async () => {
     abrir("/ocorrencia");
     await screen.findByLabelText("Do dia");
     mudar("Das", "11:00"); mudar("Às", "12:00"); mudar("Motivo", "Manutenção");
     registrar();
-    expect(screen.getByText(/Ocorrência registrada\./).closest("[role=status]")).toBeInTheDocument();
+    expect((await screen.findByText(/Ocorrência registrada\./)).closest("[role=status]")).toBeInTheDocument();
     expect(screen.getByLabelText("Motivo")).toHaveValue("");
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -734,13 +734,14 @@ describe("desfazer", () => {
     await screen.findByLabelText("Do dia");
     mudar("Das", "11:00"); mudar("Às", "12:30"); mudar("Motivo", motivo);
     fireEvent.click(botao("Registrar ocorrência"));
+    await screen.findByText(/Ocorrência registrada\./);
   };
   test("ocorrência: os horários voltam, e os dados voltam ao formulário", async () => {
     abrir("/ocorrencia");
     await registrar("Feriado");
     expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
     fireEvent.click(botao("Desfazer"));
-    expect(screen.getByText("Ocorrência desfeita.")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Ocorrência desfeita.")).toHaveAttribute("role", "status");
     expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
     expect(screen.getByLabelText("Motivo")).toHaveValue("Feriado");
     expect(screen.getByLabelText("Das")).toHaveValue("11:00");
@@ -754,6 +755,7 @@ describe("desfazer", () => {
     await registrar("Segunda");
     mudar("Motivo", "Terceira");
     fireEvent.click(botao("Desfazer"));
+    await screen.findByText("Ocorrência desfeita.");
     expect(screen.getByLabelText("Motivo")).toHaveValue("Terceira");
     expect(screen.getAllByText("Cancelado").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
@@ -804,34 +806,37 @@ describe("menu, mapa e lista de ocorrências", () => {
     expect(await screen.findByText("O mapa mostra a última posição recebida.", {}, { timeout: 3500 })).toBeInTheDocument();
   });
 
-  const registrar = (das, as, motivo) => {
+  const registrar = async (das, as, motivo) => {
     mudar("Das", das); mudar("Às", as); mudar("Motivo", motivo);
     fireEvent.click(botao("Registrar ocorrência"));
+    await screen.findByText(/Ocorrência registrada\./);
   };
   const lista = () => within(screen.getByRole("region", { name: "Ocorrências registradas" })).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
   test("lista, apaga qualquer uma e desfaz no mesmo lugar", async () => {
     abrir("/ocorrencia");
     await screen.findByLabelText("Do dia");
     expect(screen.queryByText("Ocorrências registradas")).toBeNull();
-    registrar("07:00", "08:00", "Primeira");
+    await registrar("07:00", "08:00", "Primeira");
     fireEvent.click(screen.getByLabelText("Acrescentar viagens"));
     mudar("Do dia", "2026-12-23"); mudar("Até o dia", "2026-12-24"); mudar("Número de viagens", "2");
-    registrar("10:00", "10:30", "Segunda");
+    await registrar("10:00", "10:30", "Segunda");
     const duas = ["Cancela viagens das 07:00 às 08:00", "Acrescenta 2 viagens para o metrô, das 10:00 às 10:30"];
     expect(lista()).toEqual(duas);
     expect(screen.getByText("23/12/2026 a 24/12/2026")).toBeInTheDocument();
     expect(screen.getByText("Motivo: Primeira")).toBeInTheDocument();
     fireEvent.click(botao(/Apagar.*Cancela/));
-    expect(lista()).toEqual([duas[1]]);
-    expect(screen.getByText("Ocorrência apagada.")).toHaveAttribute("role", "status");
+    expect(await screen.findByText("Ocorrência apagada.")).toHaveAttribute("role", "status");
     expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+    expect(lista()).toEqual([duas[1]]);
     expect(screen.queryByText("Cancelado")).toBeNull();
     fireEvent.click(botao("Desfazer"));
+    await screen.findByText("A ocorrência voltou.");
     expect(lista()).toEqual(duas);
     expect(screen.getByText("Cancelado")).toBeInTheDocument();
     fireEvent.click(botao(/Apagar.*Cancela/));
+    await waitFor(() => expect(lista()).toEqual([duas[1]]));
     fireEvent.click(botao(/Apagar.*Acrescenta/));
-    expect(screen.queryByText("Ocorrências registradas")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Ocorrências registradas")).toBeNull());
   });
   test("o último dia acompanha o primeiro", async () => {
     abrir("/ocorrencia");
@@ -840,5 +845,136 @@ describe("menu, mapa e lista de ocorrências", () => {
     expect(screen.getByLabelText("Até o dia")).toHaveValue("2026-12-28");
     mudar("Até o dia", "2026-12-30"); mudar("Do dia", "2026-12-29");
     expect(screen.getByLabelText("Até o dia")).toHaveValue("2026-12-30");
+  });
+});
+
+describe("ocorrências na API", () => {
+  const CANCELA = { id: "a", type: "REMOVE", startDate: "2026-12-22", endDate: "2026-12-22", startTime: "11:00", endTime: "12:30", destination: null, numberOfTrips: null, reason: "Greve", createdAt: "2026-12-20T10:00:00.5Z" };
+  const EXTRA = { ...CANCELA, id: "b", type: "ADD", startTime: "22:10", endTime: "22:20", destination: "METRO", numberOfTrips: 1, reason: "Prova", createdAt: "2026-12-20T10:00:00.75Z" };
+  const AVISO = "Não foi possível conferir se há viagens canceladas ou extras.";
+  const feitos = (metodo) => pedidos.filter((p) => p.url.startsWith("/special-occurrence") && p.method === metodo);
+  const preencher = () => { mudar("Das", "11:00"); mudar("Às", "12:30"); mudar("Motivo", "Greve"); };
+  // API de mentira que pode falhar: `quebrada` diz os métodos que falham.
+  const comLista = (inicial) => {
+    const api = { lista: inicial, quebrada: [] };
+    servidor({ "/special-occurrence": ({ method, data, url }) => {
+      if (api.quebrada.includes(method)) return falha(500)();
+      if (method === "get") return api.lista;
+      if (method === "delete") { api.lista = api.lista.filter((o) => !url.endsWith(o.id)); return ""; }
+      const nova = { createdAt: "2026-12-22T13:30:00Z", ...JSON.parse(data), id: `n${pedidos.length}` };
+      api.lista = [...api.lista, nova];
+      return nova;
+    } });
+    return api;
+  };
+
+  test("quem só consulta vê o que a administração registrou", async () => {
+    servidor({ "/home/auth": () => PASSAGEIRO, "/special-occurrence": () => [CANCELA, EXTRA] });
+    const um = abrir("/viagens");
+    expect(await screen.findByText("Cancelado")).toBeInTheDocument();
+    expect(screen.getByText(/1 viagem, extra/).closest("li")).toHaveTextContent("22:10");
+    um.unmount();
+    abrir("/home");
+    await waitFor(() => expect(viagemPara("Para o metrô")).toHaveTextContent("15:30"));
+  });
+  test("a página sem login não pede as ocorrências", async () => {
+    abrir("/demonstracao");
+    await screen.findByText("Sem viagem agora");
+    expect(feitos("get")).toHaveLength(0);
+  });
+  test.each(["/viagens", "/home"])("%s avisa quando não consegue conferir, e tenta de novo", async (caminho) => {
+    const api = comLista([CANCELA]);
+    api.quebrada = ["get"];
+    abrir(caminho);
+    expect(await screen.findByText(AVISO)).toHaveAttribute("role", "alert");
+    api.quebrada = [];
+    fireEvent.click(botao("Tentar de novo"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect((await screen.findAllByText("Cancelado")).length).toBeGreaterThan(0);
+  });
+  test("ao voltar para a aba, busca de novo", async () => {
+    const api = comLista([]);
+    abrir("/viagens");
+    await waitFor(() => expect(feitos("get")).toHaveLength(1));
+    expect(screen.queryByText("Cancelado")).toBeNull();
+    api.lista = [CANCELA];
+    fireEvent(document, new Event("visibilitychange"));
+    expect(await screen.findByText("Cancelado")).toBeInTheDocument();
+  });
+  test("envia os dados que a API espera", async () => {
+    comLista([]);
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    preencher();
+    fireEvent.click(botao("Registrar ocorrência"));
+    fireEvent.click(botao("Registrar ocorrência"));
+    expect(screen.getByText("Enviando…")).toHaveAttribute("role", "status");
+    await screen.findByText(/Ocorrência registrada\./);
+    expect(feitos("post")).toHaveLength(1);
+    expect(JSON.parse(feitos("post")[0].data)).toEqual({ type: "REMOVE", startDate: "2026-12-22", endDate: "2026-12-22", startTime: "11:00", endTime: "12:30", reason: "Greve" });
+    fireEvent.click(screen.getByLabelText("Acrescentar viagens"));
+    preencher(); mudar("Número de viagens", "3");
+    fireEvent.click(botao("Registrar ocorrência"));
+    await waitFor(() => expect(feitos("post")).toHaveLength(2));
+    expect(JSON.parse(feitos("post")[1].data)).toMatchObject({ type: "ADD", destination: "METRO", numberOfTrips: 3 });
+    expect(screen.getByLabelText("Motivo")).toHaveAttribute("maxlength", "255");
+  });
+  test("se não grava, os dados ficam, e a nova tentativa envia o que está na tela", async () => {
+    const api = comLista([]);
+    api.quebrada = ["post"];
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    preencher();
+    fireEvent.click(botao("Registrar ocorrência"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível registrar a ocorrência. Os dados continuam aqui.");
+    expect(screen.queryByText("Ocorrências registradas")).toBeNull();
+    expect(screen.getByLabelText("Motivo")).toHaveValue("Greve");
+    mudar("Motivo", "Feriado");
+    api.quebrada = [];
+    fireEvent.click(botao("Tentar de novo"));
+    expect(await screen.findByText("Motivo: Feriado")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+  });
+  test("se não apaga ou não desfaz, avisa, e a lista continua certa", async () => {
+    const api = comLista([CANCELA, EXTRA]);
+    api.quebrada = ["delete", "post"];
+    abrir("/ocorrencia");
+    fireEvent.click(await screen.findByRole("button", { name: /Apagar.*Cancela/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível apagar a ocorrência.");
+    expect(screen.getByText("Motivo: Greve")).toBeInTheDocument();
+    api.quebrada = ["post"];
+    fireEvent.click(botao("Tentar de novo"));
+    await screen.findByText("Ocorrência apagada.");
+    expect(screen.queryByText("Motivo: Greve")).toBeNull();
+    botao("Desfazer").focus();
+    fireEvent.click(botao("Desfazer"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível desfazer.");
+    expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+    api.quebrada = [];
+    fireEvent.click(botao("Tentar de novo"));
+    await screen.findByText("A ocorrência voltou.");
+    expect(screen.getAllByText(/^Motivo: /).map((p) => p.textContent)).toEqual(["Motivo: Greve", "Motivo: Prova"]);
+    expect(JSON.parse(feitos("post").pop().data).createdAt).toBe(CANCELA.createdAt);
+  });
+  test("uma lista pedida antes de gravar não apaga o que foi gravado", async () => {
+    let responder;
+    servidor({ "/special-occurrence": ({ method, data }) => (method === "get" ? new Promise((pronto) => { responder = pronto; }) : { createdAt: "2026-12-22T13:30:00Z", ...JSON.parse(data), id: "n" }) });
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    preencher();
+    fireEvent.click(botao("Registrar ocorrência"));
+    await screen.findByText("Motivo: Greve");
+    await act(async () => { responder([]); });
+    expect(screen.getByText("Motivo: Greve")).toBeInTheDocument();
+  });
+  test("se a lista não carrega, a tela de ocorrências avisa", async () => {
+    comLista([]).quebrada = ["get"];
+    abrir("/ocorrencia");
+    expect(await screen.findByText("Não foi possível carregar as ocorrências já registradas.")).toHaveAttribute("role", "alert");
+  });
+  test("a demonstração diz que não guarda", async () => {
+    abrir("/ocorrencia", { demonstracao: true });
+    expect(await screen.findByText("Na demonstração, vale só até recarregar a página.")).toBeInTheDocument();
   });
 });

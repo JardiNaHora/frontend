@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useSelector } from "react-redux";
 import L from "leaflet";
 import api from "../services/api";
 import { Erro } from "../components/Erro";
@@ -10,6 +9,7 @@ import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
 import { agoraNoCampus, DESTINOS, horariosDoDia, proximoHorario } from "../services/horarios";
 import { CAMPUS, METRO } from "../services/mapa";
+import { useOcorrencias } from "../services/ocorrencias";
 import { simularHorario, useHorarioSimulado } from "../services/relogio";
 
 const INTERVALO = 2000;
@@ -32,7 +32,7 @@ const buscarPosicao = () => api.get("/position").then(({ data }) => data);
 
 export const Rastreio = ({ demonstracao }) => {
   const caixa = useRef(null);
-  const ocorrencias = useSelector((state) => state.ocorrencias);
+  const { ocorrencias, falhou: semOcorrencias, carregar } = useOcorrencias();
   const [posicao, setPosicao] = useState(null);
   const [falhou, setFalhou] = useState(false);
   const [semFundo, setSemFundo] = useState(false);
@@ -176,6 +176,7 @@ export const Rastreio = ({ demonstracao }) => {
           {demonstracao && parado && !simulado && (
             <button type="button" className="ver" onClick={() => simularHorario(true)}>Ver em funcionamento</button>
           )}
+          {semOcorrencias && <Erro texto="Não foi possível conferir se há viagens canceladas ou extras." repetir={carregar} />}
           <h2>Próximas viagens</h2>
           <dl id="saidas">
             {["METRO", "CAMPUS"].map((destino) => {
