@@ -1,5 +1,4 @@
 // Comportamento de cada função do painel, tela por tela.
-import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -12,12 +11,12 @@ import { respostasFicticias } from "./services/ficticio";
 import { criarStore } from "./store";
 
 // O navegador de teste não desenha SVG: sem isto, o Leaflet não aceita as paradas.
-jest.mock("leaflet", () => {
+vi.mock("leaflet", () => {
   global.SVGSVGElement.prototype.createSVGRect = () => ({});
-  return jest.requireActual("leaflet");
+  return vi.importActual("leaflet");
 });
-jest.mock("pdfmake/build/pdfmake", () => ({ __esModule: true, default: { createPdf: jest.fn() } }));
-jest.mock("pdfmake/build/vfs_fonts", () => ({ __esModule: true, default: { pdfMake: { vfs: {} } } }));
+vi.mock("pdfmake/build/pdfmake", () => ({ __esModule: true, default: { createPdf: vi.fn() } }));
+vi.mock("pdfmake/build/vfs_fonts", () => ({ __esModule: true, default: { "Roboto-Regular.ttf": "" } }));
 
 const ADMIN = { isAuthenticated: true, username: "ana@exemplo.test", roles: [{ authority: "USER" }, { authority: "ADMIN" }] };
 const PASSAGEIRO = { isAuthenticated: true, username: "leo@exemplo.test", roles: [{ authority: "USER" }] };
@@ -41,7 +40,7 @@ const abrir = (caminho, props = {}) =>
 const mudar = (rotulo, value) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
 const botao = (name) => screen.getByRole("button", { name });
 const sairDaAba = () => {
-  const aba = jest.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  const aba = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   fireEvent(document, new Event("visibilitychange"));
   aba.mockRestore();
 };
@@ -102,11 +101,12 @@ describe("rastreio", () => {
     expect(screen.getByRole("link", { name: "OpenStreetMap" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
     expect(screen.getByRole("link", { name: "Política de privacidade" })).toBeInTheDocument();
     expect(screen.getByText(/recebe o seu endereço IP/)).toBeInTheDocument();
-    expect(screen.getByText("Horários do projeto, de 2023. Confira os atuais com o campus.")).toBeInTheDocument();
+    expect(screen.getByText(/Horários do site do campus, vistos em 27\/12\/2026\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a fonte" })).toHaveAttribute("href", "https://portal.ifce.edu.br/campus/maracanau/o-campus/");
   });
   test.each([
     ["entre duas viagens", TERCA],
-    ["um minuto antes", "2026-12-22T11:44:00-03:00"],
+    ["um minuto antes", "2026-12-22T11:39:00-03:00"],
     ["quando a viagem termina", "2026-12-22T12:20:00-03:00"],
     ["no fim de semana", SABADO],
   ])("%s, o ônibus simulado não aparece", async (_, quando) => {
@@ -192,14 +192,14 @@ describe("rastreio", () => {
     expect(container.querySelector(".onibus")).toBeNull();
   });
   test("com a página escondida, não pede a posição", async () => {
-    const escondida = jest.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const escondida = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     abrir("/home");
     await screen.findByText("Procurando a Jardineira");
     expect(pedidos.some((p) => p.url === "/position")).toBe(false);
     escondida.mockRestore();
   });
   test.each([
-    [TERCA, /13:00/, /11:45/, /hoje/i, /hoje/i],
+    [TERCA, /13:00/, /11:40/, /hoje/i, /hoje/i],
     ["2026-12-22T11:50:00-03:00", /13:00/, /12:20/, /hoje/i, /agora/i],
     ["2026-12-22T22:30:00-03:00", /07:00/, /09:45/, /23/, /23/],
     [SABADO, /07:00/, /09:45/, /segunda.*28/i, /segunda.*28/i],
@@ -230,18 +230,22 @@ describe("horários", () => {
     expect(await screen.findByText(/terça-feira, 22 de dezembro, hoje/i)).toBeInTheDocument();
     expect(dias()).toHaveLength(5);
     expect(dias()[1]).toBeChecked();
-    expect(screen.getByText("Próximo").closest("li")).toHaveTextContent(/11:45.*12:20.*4 viagens/);
+    expect(screen.getByText("Próximo").closest("li")).toHaveTextContent(/11:40.*até 12:20Próximo$/);
     const campus = screen.getByRole("heading", { name: "Para o campus" }).closest("section");
-    expect(within(campus).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(campus).getAllByRole("listitem")).toHaveLength(4);
     const metro = screen.getByRole("heading", { name: "Para o metrô" }).closest("section");
     expect(within(metro).getAllByRole("listitem")).toHaveLength(6);
-    expect(metro).toHaveTextContent(/1 viagem(?!n)/);
-    expect(screen.getByText("Horários do projeto, de 2023. Confira os atuais com o campus. Não há viagens no fim de semana.")).toBeInTheDocument();
+    // Igual ao site do campus. Ele não diz quantas viagens há em cada horário, e a tela também não.
+    const horas = (secao) => within(secao).getAllByRole("listitem").map((li) => li.textContent.match(/^(\d\d:\d\d)até (\d\d:\d\d)/).slice(1).join("-"));
+    expect(horas(metro)).toEqual(["09:45-10:00", "11:40-12:20", "15:30-16:15", "17:00-18:05", "20:10-20:35", "21:45-22:00"]);
+    expect(horas(campus)).toEqual(["07:00-08:15", "10:00-10:15", "13:00-13:40", "18:20-18:30"]);
+    expect(metro).not.toHaveTextContent(/viage/);
+    expect(screen.getByText(/Horários do site do campus, vistos em 27\/12\/2026\..*Não há viagens no fim de semana\./)).toBeInTheDocument();
   });
   test("durante a viagem, diz Agora", async () => {
     irPara("2026-12-22T11:50:00-03:00");
     abrir("/viagens");
-    expect((await screen.findByText("Agora")).closest("li")).toHaveTextContent("11:45");
+    expect((await screen.findByText("Agora")).closest("li")).toHaveTextContent("11:40");
   });
   test("troca de dia e de semana", async () => {
     abrir("/viagens");
@@ -268,7 +272,7 @@ describe("horários", () => {
     fireEvent.click(botao("Registrar ocorrência"));
     fireEvent.click(await screen.findByRole("link", { name: "Ver os horários" }));
     const campus = (await screen.findByRole("heading", { name: "Para o campus" })).closest("section");
-    expect(within(campus).getAllByRole("listitem")[3]).toHaveTextContent(/22:00.*22:10.*2 viagens, extra/);
+    expect(within(campus).getAllByRole("listitem")[4]).toHaveTextContent(/22:00.*22:10.*2 viagens, extra/);
   });
 });
 
@@ -347,7 +351,7 @@ describe("histórico", () => {
 
 describe("relatório", () => {
   test("período, resultado, observação e PDF", async () => {
-    const download = jest.fn();
+    const download = vi.fn();
     pdfMake.createPdf.mockReturnValue({ download });
     abrir("/relatorio-criar");
     expect(await screen.findByLabelText("De")).toHaveValue("2026-12-15");
@@ -389,7 +393,7 @@ describe("ocorrência", () => {
   test("validações levam ao campo com problema", async () => {
     abrir("/ocorrencia");
     await screen.findByLabelText("Do dia");
-    mudar("Das", "08:00"); mudar("Às", "09:00"); mudar("Motivo", "Teste");
+    mudar("Das", "08:15"); mudar("Às", "09:00"); mudar("Motivo", "Teste");
     registrar();
     expect(screen.getByRole("alert")).toHaveTextContent("Não há viagens nesse intervalo. Confira os horários.");
     expect(screen.getByLabelText("Das")).toHaveFocus();
@@ -753,5 +757,88 @@ describe("desfazer", () => {
     expect(screen.getByLabelText("Motivo")).toHaveValue("Terceira");
     expect(screen.getAllByText("Cancelado").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+  });
+});
+
+describe("menu, mapa e lista de ocorrências", () => {
+  const EM_VIAGEM = "2026-12-22T11:50:00-03:00";
+  const mais = () => screen.getAllByRole("link", { name: "Mais" })[0];
+  test.each(["/historico-viagens", "/relatorio-criar", "/ocorrencia", "/registrar-veiculo", "/gerenciar-cadastro"])("%s destaca Mais", async (caminho) => {
+    abrir(caminho);
+    await screen.findByRole("heading", { level: 1 });
+    expect(mais()).toHaveClass("active");
+    expect(mais()).toHaveAttribute("aria-current", "true");
+    expect(mais()).toHaveAttribute("href", "/mais");
+  });
+  test("Mais só fica marcado como a página atual na própria tela", async () => {
+    const um = abrir("/mais");
+    await screen.findByRole("heading", { name: "Mais" });
+    expect(mais()).toHaveAttribute("aria-current", "page");
+    um.unmount();
+    abrir("/viagens");
+    await screen.findByRole("heading", { name: "Horários" });
+    expect(mais()).not.toHaveClass("active");
+    expect(mais()).not.toHaveAttribute("aria-current");
+  });
+  test("fundo do mapa que não carrega é explicado, e dá para tentar de novo", async () => {
+    irPara(EM_VIAGEM);
+    const { container } = abrir("/home");
+    await screen.findByText(/(Indo|Voltando) para/);
+    const pedaco = await waitFor(() => { const img = container.querySelector(".leaflet-tile"); expect(img).not.toBeNull(); return img; });
+    expect(screen.queryByText(/O fundo do mapa não carregou/)).toBeNull();
+    fireEvent.error(pedaco);
+    expect(await screen.findByRole("alert")).toHaveTextContent("O fundo do mapa não carregou. As paradas continuam no lugar certo.");
+    fireEvent.click(botao("Tentar de novo"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Tentando de novo…");
+    fireEvent.load(await waitFor(() => { const img = container.querySelector(".leaflet-tile"); expect(img).not.toBeNull(); return img; }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+  test("servidor que para de responder: a posição é a última recebida", async () => {
+    let ligado = true;
+    irPara(EM_VIAGEM);
+    servidor({ "/position": () => (ligado ? { lat: -3.87, lng: -38.615, destination: "METRO", simulated: true } : falha()()) });
+    abrir("/home");
+    await screen.findByText("Indo para o metrô");
+    expect(screen.queryByText("O mapa mostra a última posição recebida.")).toBeNull();
+    ligado = false;
+    expect(await screen.findByText("O mapa mostra a última posição recebida.", {}, { timeout: 3500 })).toBeInTheDocument();
+  });
+
+  const registrar = (das, as, motivo) => {
+    mudar("Das", das); mudar("Às", as); mudar("Motivo", motivo);
+    fireEvent.click(botao("Registrar ocorrência"));
+  };
+  const lista = () => within(screen.getByRole("region", { name: "Ocorrências registradas" })).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  test("lista, apaga qualquer uma e desfaz no mesmo lugar", async () => {
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    expect(screen.queryByText("Ocorrências registradas")).toBeNull();
+    registrar("07:00", "08:00", "Primeira");
+    fireEvent.click(screen.getByLabelText("Acrescentar viagens"));
+    mudar("Do dia", "2026-12-23"); mudar("Até o dia", "2026-12-24"); mudar("Número de viagens", "2");
+    registrar("10:00", "10:30", "Segunda");
+    const duas = ["Cancela viagens das 07:00 às 08:00", "Acrescenta 2 viagens para o metrô, das 10:00 às 10:30"];
+    expect(lista()).toEqual(duas);
+    expect(screen.getByText("23/12/2026 a 24/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Motivo: Primeira")).toBeInTheDocument();
+    fireEvent.click(botao(/Apagar.*Cancela/));
+    expect(lista()).toEqual([duas[1]]);
+    expect(screen.getByText("Ocorrência apagada.")).toHaveAttribute("role", "status");
+    expect(screen.getByRole("heading", { name: "Registrar ocorrência" })).toHaveFocus();
+    expect(screen.queryByText("Cancelado")).toBeNull();
+    fireEvent.click(botao("Desfazer"));
+    expect(lista()).toEqual(duas);
+    expect(screen.getByText("Cancelado")).toBeInTheDocument();
+    fireEvent.click(botao(/Apagar.*Cancela/));
+    fireEvent.click(botao(/Apagar.*Acrescenta/));
+    expect(screen.queryByText("Ocorrências registradas")).toBeNull();
+  });
+  test("o último dia acompanha o primeiro", async () => {
+    abrir("/ocorrencia");
+    await screen.findByLabelText("Do dia");
+    mudar("Do dia", "2026-12-28");
+    expect(screen.getByLabelText("Até o dia")).toHaveValue("2026-12-28");
+    mudar("Até o dia", "2026-12-30"); mudar("Do dia", "2026-12-29");
+    expect(screen.getByLabelText("Até o dia")).toHaveValue("2026-12-30");
   });
 });

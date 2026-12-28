@@ -1,4 +1,4 @@
-import { configureStore, createSlice } from "@reduxjs/toolkit";
+import { configureStore, createSlice, nanoid } from "@reduxjs/toolkit";
 
 const sessao = createSlice({
   name: "sessao",
@@ -19,13 +19,18 @@ const ocorrencias = createSlice({
   name: "ocorrencias",
   initialState: [],
   reducers: {
-    registrou: (state, { payload }) => [...state, payload],
-    desfez: (state) => state.slice(0, -1),
+    registrou: {
+      prepare: (ocorrencia) => ({ payload: { ...ocorrencia, id: nanoid() } }),
+      reducer: (state, { payload }) => [...state, payload],
+    },
+    apagou: (state, { payload }) => state.filter((ocorrencia) => ocorrencia.id !== payload),
+    // Volta ao mesmo lugar: a ordem muda o resultado quando duas ocorrências se cruzam.
+    devolveu: (state, { payload: { ocorrencia, lugar } }) => [...state.slice(0, lugar), ocorrencia, ...state.slice(lugar)],
   },
 });
 
 export const { entrou, saiu, falhou, contouAvisos, segurou, soltou } = sessao.actions;
-export const { registrou, desfez } = ocorrencias.actions;
+export const { registrou, apagou, devolveu } = ocorrencias.actions;
 
 export const criarStore = () =>
   configureStore({ reducer: { sessao: sessao.reducer, ocorrencias: ocorrencias.reducer } });

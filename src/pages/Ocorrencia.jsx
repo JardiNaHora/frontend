@@ -2,9 +2,15 @@ import React, { useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { ListaDoDia } from "../components/ListaDoDia";
-import { dataPorExtenso } from "../services/datas";
+import { dataCompleta, dataPorExtenso } from "../services/datas";
 import { agoraNoCampus, DESTINOS, diaDaSemana, diasUteis, horariosDoDia, problemaDaOcorrencia, somarDias } from "../services/horarios";
-import { desfez, registrou } from "../store";
+import { apagou, devolveu, registrou } from "../store";
+
+const resumo = (o) =>
+  o.tipo === "REMOVER"
+    ? `Cancela viagens das ${o.inicio} às ${o.fim}`
+    : `Acrescenta ${o.viagens} ${o.viagens === 1 ? "viagem" : "viagens"} ${DESTINOS[o.destino].toLowerCase()}, das ${o.inicio} às ${o.fim}`;
+const periodo = (o) => (o.de === o.ate ? dataCompleta(o.de) : `${dataCompleta(o.de)} a ${dataCompleta(o.ate)}`);
 
 export const Ocorrencia = () => {
   const dispatch = useDispatch();
@@ -12,11 +18,16 @@ export const Ocorrencia = () => {
   const vazia = { tipo: "REMOVER", de: hoje, ate: hoje, inicio: "", fim: "", destino: "METRO", viagens: 1, motivo: "" };
   const [dados, setDados] = useState(vazia);
   const [erro, setErro] = useState(null);
-  // Guarda o que foi registrado, para "Desfazer" devolver ao formulário.
+  // O que acabou de acontecer: { texto, desfazer }.
   const [feito, setFeito] = useState(null);
-  const [desfeita, setDesfeita] = useState(false);
   const titulo = useRef(null);
-  const campo = (nome) => ({ id: nome, value: dados[nome], required: true, "aria-invalid": erro?.campo === nome, "aria-describedby": erro?.campo === nome ? "erro" : undefined, onChange: (e) => setDados({ ...dados, [nome]: e.target.value }) });
+  const campo = (nome) => ({ id: nome, value: dados[nome], required: true, "aria-invalid": erro?.campo === nome, "aria-describedby": erro?.campo === nome ? "erro" : undefined, onChange: (e) => mudar(nome, e.target.value) });
+  const mudar = (nome, valor) => {
+    const novos = { ...dados, [nome]: valor };
+    // O último dia acompanha o primeiro, para o período não ficar ao contrário.
+    if (nome === "de" && valor > novos.ate) novos.ate = valor;
+    setDados(novos);
+  };
 
   // Prévia: o primeiro dia útil do período, com as mesmas regras que valem depois de registrar.
   const registradas = useSelector((state) => state.ocorrencias);
@@ -29,25 +40,34 @@ export const Ocorrencia = () => {
   const enviar = (evento) => {
     evento.preventDefault();
     setFeito(null);
-    setDesfeita(false);
     const problema = problemaDaOcorrencia(dados);
     setErro(problema);
     if (problema) {
       document.getElementById(problema.campo).focus();
       return;
     }
-    dispatch(registrou({ ...dados, viagens: Number(dados.viagens) }));
-    setFeito(dados);
+    const { payload } = dispatch(registrou({ ...dados, viagens: Number(dados.viagens) }));
+    setFeito({ texto: "Ocorrência registrada.", registrada: payload.id, dados });
     setDados(vazia);
     titulo.current.focus();
   };
+  const apagar = (ocorrencia) => {
+    const lugar = registradas.indexOf(ocorrencia);
+    dispatch(apagou(ocorrencia.id));
+    setFeito({ texto: "Ocorrência apagada.", apagada: { ocorrencia, lugar } });
+    titulo.current.focus();
+  };
   const desfazer = () => {
-    dispatch(desfez());
-    // Se a pessoa já começou outra ocorrência, o que ela digitou fica.
-    if (Object.keys(vazia).every((nome) => dados[nome] === vazia[nome])) setDados(feito);
-    setFeito(null);
+    if (feito.apagada) {
+      dispatch(devolveu(feito.apagada));
+      setFeito({ texto: "A ocorrência voltou." });
+    } else {
+      dispatch(apagou(feito.registrada));
+      // Se a pessoa já começou outra ocorrência, o que ela digitou fica.
+      if (Object.keys(vazia).every((nome) => dados[nome] === vazia[nome])) setDados(feito.dados);
+      setFeito({ texto: "Ocorrência desfeita." });
+    }
     setErro(null);
-    setDesfeita(true);
     titulo.current.focus();
   };
 
@@ -57,9 +77,10 @@ export const Ocorrencia = () => {
       <p>Mude os horários de alguns dias, como em feriado, manutenção ou evento.</p>
       <div className="dupla">
       <div>
-      <p role="status" className={feito || desfeita ? "certo" : "oculto"}>
-        {feito && <>Ocorrência registrada. <Link to="/viagens">Ver os horários</Link> <button type="button" onClick={desfazer}>Desfazer</button></>}
-        {desfeita && "Ocorrência desfeita."}
+      <p role="status" className={feito ? "certo" : "oculto"}>
+        {feito?.texto}
+        {feito?.registrada && <> <Link to="/viagens">Ver os horários</Link></>}
+        {(feito?.registrada || feito?.apagada) && <> <button type="button" onClick={desfazer}>Desfazer</button></>}
       </p>
       <form onSubmit={enviar}>
         <fieldset className="opcoes juntas">
@@ -93,6 +114,23 @@ export const Ocorrencia = () => {
         {!vale && <small>Escolha as horas para ver o que muda.</small>}
       </section>
       </div>
+      {registradas.length > 0 && (
+        <section className="registradas" aria-labelledby="titulo-registradas">
+          <h2 id="titulo-registradas">Ocorrências registradas</h2>
+          <ul className="avisos">
+            {registradas.map((o) => (
+              <li key={o.id}>
+                <div>
+                  <h3>{resumo(o)}</h3>
+                  <p>{periodo(o)}</p>
+                  <p>Motivo: {o.motivo}</p>
+                </div>
+                <button type="button" onClick={() => apagar(o)}>Apagar<span className="oculto">: {resumo(o)}, {periodo(o)}</span></button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 };

@@ -1,6 +1,6 @@
 # JardiNaHora: painel
 
-Mostra onde está a Jardineira, o ônibus entre o IFCE Maracanaú e a estação de metrô Virgílio Távora. React, Redux e Leaflet.
+Mostra onde está a Jardineira, o ônibus entre o IFCE Maracanaú e a estação de metrô Virgílio Távora. React, Redux, Leaflet e Vite.
 
 Demonstração com dados fictícios: <https://jardinahora.github.io/frontend/>.
 
@@ -11,7 +11,7 @@ Copie `.env-template` para `.env` e preencha `REACT_APP_BACKEND_URL` com o ender
 ```bash
 npm ci
 npm run dev
-npm test -- --watchAll=false
+npm test
 ```
 
 ## Telas
@@ -19,22 +19,22 @@ npm test -- --watchAll=false
 | Tela | Quem usa | Origem dos dados |
 | --- | --- | --- |
 | Rastreio (`/home`; sem login em `/demonstracao`) | Todos | API, `GET /position` |
-| Horários | Todos | Quadro de 2023, em `src/services/horarios.js` |
+| Horários | Todos | Site do campus, copiado em `src/services/horarios.js`. Ao conferir de novo, mude também a data em `src/components/Fonte.jsx` |
 | Avisos | Todos | API, `/api/notifications`. "Marcar como lido" só é enviado quando a pessoa segue em frente, para dar tempo de desfazer |
 | Histórico de viagens | Todos | API, `/travel/byDateRange` |
 | Relatório, com PDF | Administração | API, `/travel/byDateRange` |
-| Ocorrência | Administração | Só na memória da página: a API ainda não guarda |
+| Ocorrência | Administração | Só na memória da página: a API ainda não guarda. Dá para listar e apagar até recarregar |
 | Veículo e Cadastros | Administração | API |
 
 A tela esconde o que a pessoa não pode usar, mas quem garante a permissão é a API.
 
 ## Organização
 
-- `src/pages`: uma tela por arquivo. `src/components/Moldura.js`: menu, sessão e foco ao trocar de tela.
-- `src/components/Folha.js`: painel com as viagens do dia. No celular, sobe sobre o mapa; no computador, fica ao lado.
+- `src/pages`: uma tela por arquivo. `src/components/Moldura.jsx`: menu, sessão e foco ao trocar de tela.
+- `src/components/Folha.jsx`: painel com as viagens do dia. No celular, sobe sobre o mapa; no computador, fica ao lado.
 - `src/estilo.css`: todas as cores e medidas, nos temas claro e escuro.
 - `src/services/ficticio.js`: respostas da demonstração.
-- `src/inventario.test.js`: um teste para cada função das telas. Os testes sempre começam em uma terça-feira, por `src/setupTests.js`.
+- `src/inventario.test.jsx`: um teste para cada função das telas. Os testes sempre começam em uma terça-feira, por `src/setupTests.js`.
 
 ## Demonstração sem servidor
 

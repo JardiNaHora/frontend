@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import L from "leaflet";
 import api from "../services/api";
+import { Erro } from "../components/Erro";
 import { Folha } from "../components/Folha";
+import { Fonte } from "../components/Fonte";
 import { Linha } from "../components/Linha";
 import { ListaDoDia } from "../components/ListaDoDia";
 import { dataCurta, dataPorExtenso } from "../services/datas";
@@ -33,6 +35,7 @@ export const Rastreio = ({ demonstracao }) => {
   const ocorrencias = useSelector((state) => state.ocorrencias);
   const [posicao, setPosicao] = useState(null);
   const [falhou, setFalhou] = useState(false);
+  const [semFundo, setSemFundo] = useState(false);
   const [setas, setSetas] = useState(false);
   const [coberto, setCoberto] = useState(false);
   const mapaRef = useRef(null);
@@ -49,10 +52,21 @@ export const Rastreio = ({ demonstracao }) => {
       mapa.mexeu = false;
     };
     enquadrar();
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const fundo = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(mapa);
+    });
+    // Avisa só quando nenhum pedaço do mapa chegou.
+    let chegou = false;
+    fundo.on("tileload", () => { chegou = true; setSemFundo(false); });
+    fundo.on("tileerror", () => { if (!chegou) setSemFundo(true); });
+    fundo.addTo(mapa);
+    mapa.recarregarFundo = () =>
+      new Promise((pronto) => {
+        fundo.once("load", pronto);
+        setTimeout(pronto, 10000);
+        fundo.redraw();
+      });
     mapa.enquadrar = enquadrar;
     mapaRef.current = mapa;
     mapa.attributionControl.setPosition("bottomleft").setPrefix(false);
@@ -157,6 +171,8 @@ export const Rastreio = ({ demonstracao }) => {
           {posicao?.simulated && !falhou && (
             <p>{parado ? "O ônibus aparece no mapa durante as viagens." : "Posição simulada, em linha direta. Não é um veículo real."}</p>
           )}
+          {falhou && posicao && !parado && <p>O mapa mostra a última posição recebida.</p>}
+          {semFundo && <Erro texto="O fundo do mapa não carregou. As paradas continuam no lugar certo." repetir={() => mapaRef.current.recarregarFundo()} />}
           {demonstracao && parado && !simulado && (
             <button type="button" className="ver" onClick={() => simularHorario(true)}>Ver em funcionamento</button>
           )}
@@ -172,7 +188,7 @@ export const Rastreio = ({ demonstracao }) => {
               );
             })}
           </dl>
-          <small>Horários do projeto, de 2023. Confira os atuais com o campus.</small>
+          <small><Fonte /></small>
         </section>
         <div className="palco" {...(coberto ? { inert: "" } : {})}>
           <div className="mapa" ref={caixa} role="region" aria-label="Mapa com a posição da Jardineira" />

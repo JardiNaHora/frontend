@@ -19,4 +19,4 @@ export const ADMINISTRACAO = [
   { para: "/registrar-veiculo", nome: "Veículo", Icone: VeiculoIcon },
   { para: "/gerenciar-cadastro", nome: "Cadastros", Icone: CadastroIcon },
 ];
-export const endereco = (caminho) => (process.env.REACT_APP_BACKEND_URL || "http://localhost:8080") + caminho;
+export const endereco = (caminho) => (import.meta.env.REACT_APP_BACKEND_URL || "http://localhost:8080") + caminho;

@@ -15,7 +15,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: CI=true npx react-scripts test --watchAll=false
+      - run: npm test
       - run: sh scripts/demonstracao.sh
       - name: Grava no branch gh-pages, com um único commit
         working-directory: build

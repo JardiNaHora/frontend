@@ -10,7 +10,7 @@ export const ListaDoDia = ({ horarios, situacao }) => (
         <li key={h.inicio + h.fim + h.destino} className={classe}>
           <span className="hora">{h.inicio} às {h.fim}</span>
           <span>{DESTINOS[h.destino]}{texto && <>, <b>{texto}</b></>}</span>
-          <span>{h.viagens} {h.viagens === 1 ? "viagem" : "viagens"}</span>
+          {h.viagens && <span>{h.viagens} {h.viagens === 1 ? "viagem" : "viagens"}</span>}
         </li>
       );
     })}

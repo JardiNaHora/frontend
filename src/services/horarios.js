@@ -1,17 +1,19 @@
 import { horaAtual } from "./relogio";
 
-// Quadro de horários do projeto, de 2023. A API ainda não guarda horários.
+// Horários da Jardineira no site do campus, vistos em 27/12/2026. A API ainda não guarda horários.
+// https://portal.ifce.edu.br/campus/maracanau/o-campus/ não diz quantas viagens há em cada horário.
 export const QUADRO = [
-  ["07:00", "08:00", 4, "CAMPUS"],
-  ["09:45", "09:55", 1, "METRO"],
-  ["11:45", "12:20", 4, "METRO"],
-  ["13:00", "13:40", 3, "CAMPUS"],
-  ["15:30", "16:00", 3, "METRO"],
-  ["17:30", "18:05", 3, "METRO"],
-  ["18:20", "18:40", 2, "CAMPUS"],
-  ["20:10", "20:20", 1, "METRO"],
-  ["21:45", "21:55", 1, "METRO"],
-].map(([inicio, fim, viagens, destino]) => ({ inicio, fim, viagens, destino }));
+  ["07:00", "08:15", "CAMPUS"],
+  ["09:45", "10:00", "METRO"],
+  ["10:00", "10:15", "CAMPUS"],
+  ["11:40", "12:20", "METRO"],
+  ["13:00", "13:40", "CAMPUS"],
+  ["15:30", "16:15", "METRO"],
+  ["17:00", "18:05", "METRO"],
+  ["18:20", "18:30", "CAMPUS"],
+  ["20:10", "20:35", "METRO"],
+  ["21:45", "22:00", "METRO"],
+].map(([inicio, fim, destino]) => ({ inicio, fim, destino }));
 
 export const DESTINOS = { CAMPUS: "Para o campus", METRO: "Para o metrô" };
 

@@ -1,7 +1,7 @@
 // Só para os testes: muda a data de "agora". O relógio continua andando a partir dela.
 const DataReal = Date;
 
-export const TERCA = "2026-12-22T10:00:00-03:00";
+export const TERCA = "2026-12-22T10:30:00-03:00";
 export const SABADO = "2026-12-26T10:00:00-03:00";
 
 export const irPara = (texto) => {
