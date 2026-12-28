@@ -46,7 +46,7 @@ export const Moldura = ({ publica, demonstracao, children }) => {
         const papeis = (data.roles || []).map((papel) => papel.authority);
         return dispatch(entrou({ nome: data.username || "", admin: papeis.includes("ADMIN") }));
       })
-      .catch(() => dispatch(falhou())),
+      .catch((falha) => dispatch(falha.response?.status === 401 ? saiu() : falhou())),
     [dispatch]
   );
   useEffect(() => { if (!publica) abrir(); }, [abrir, publica]);

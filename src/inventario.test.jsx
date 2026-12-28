@@ -535,9 +535,15 @@ describe("menu, perfis e estados", () => {
     const um = abrir("/viagens");
     expect(screen.getByText("Abrindo…")).toHaveAttribute("role", "status");
     um.unmount();
-    servidor({ "/home/auth": falha(401) });
+    servidor({ "/home/auth": falha(500) });
     abrir("/viagens");
     expect(await screen.findByRole("alert")).toHaveTextContent("O servidor não respondeu.");
+  });
+  test("sessão encerrada ao abrir o painel leva à entrada, sem culpar o servidor", async () => {
+    servidor({ "/home/auth": falha(401) });
+    abrir("/viagens");
+    expect(await screen.findByLabelText("Senha")).toBeInTheDocument();
+    expect(screen.queryByText("O servidor não respondeu.")).toBeNull();
   });
   test("sessão encerrada em qualquer tela volta à entrada", async () => {
     servidor({ "/api/notifications/unread-count": falha(401) });
@@ -1136,6 +1142,22 @@ describe("rascunhos", () => {
     await screen.findByText(/Ocorrência registrada\./);
     expect(localStorage).toHaveLength(0);
   });
+  test.each([
+    ["/ocorrencia", "/special-occurrence", "Registrar ocorrência", () => { mudar("Das", "11:00"); mudar("Às", "12:00"); mudar("Motivo", "Greve"); }],
+    ["/registrar-veiculo", "/vehicle", "Registrar veículo", () => { mudar("Nome", "J3"); mudar(/Tipo/, "Ônibus"); mudar("Placa", "CCC0C00"); mudar(/Lugares/, "35"); }],
+  ])("%s: quem sai da tela durante o envio não encontra o rascunho já enviado", async (tela, caminho, nome, preencher) => {
+    let responder;
+    servidor({ [caminho]: ({ method }) => (method === "post" ? new Promise((pronto) => { responder = pronto; }) : { content: [] }) });
+    const um = abrir(tela);
+    await screen.findByRole("button", { name: nome });
+    preencher();
+    fireEvent.click(botao(nome));
+    await waitFor(() => expect(responder).toBeDefined());
+    um.unmount();
+    expect(localStorage).toHaveLength(1);
+    responder({ id: "novo" });
+    await waitFor(() => expect(localStorage).toHaveLength(0));
+  });
   test("outra pessoa no mesmo aparelho não vê o rascunho, e sair apaga", async () => {
     const um = await abrirOcorrencia();
     mudar("Motivo", "Greve");
@@ -1222,10 +1244,58 @@ describe("corrigir e apagar veículos", () => {
     await api.put("/vehicle/v1", { name: "Jardineira 1", type: "Ônibus", plate: "MUD0U00", passengers: 40 });
     mudar("Placa", "ZZZ9Z99");
     fireEvent.click(botao("Salvar correção"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Outra pessoa mudou ou apagou o veículo antes de você. Confira na lista e corrija de novo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Outra pessoa mudou o veículo antes de você. Veja na lista como está agora. Se salvar de novo, vale o que está no formulário.");
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
     expect(await screen.findByText(/placa MUD0U00/)).toBeInTheDocument();
     expect(screen.getByLabelText("Placa")).toHaveValue("ZZZ9Z99");
+    // Avisada, a pessoa pode insistir, e "Desfazer" devolve o que a outra gravou.
+    fireEvent.click(botao("Salvar correção"));
+    await screen.findByText("Jardineira 1 foi corrigido.");
+    fireEvent.click(botao("Desfazer"));
+    expect(await screen.findByText(/placa MUD0U00/)).toBeInTheDocument();
+  });
+  test("se outra pessoa apagou antes, o que foi digitado vira um registro novo", async () => {
+    await abrirVeiculos();
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    await api.delete("/vehicle/v1");
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Salvar correção"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Outra pessoa apagou o veículo antes de você.");
+    expect(screen.getByLabelText("Placa")).toHaveValue("ZZZ9Z99");
+    fireEvent.click(botao("Registrar veículo"));
+    expect(await screen.findByText("Jardineira 1 foi registrado.")).toBeInTheDocument();
+  });
+  test("uma correção aberta não se perde ao tocar em outra", async () => {
+    await abrirVeiculos();
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    fireEvent.click(botao("Corrigir: Jardineira 2")); // nada mudou: troca
+    expect(screen.getByLabelText("Placa")).toHaveValue("BBB0B00");
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Salve ou cancele a correção aberta antes de começar outra.");
+    expect(screen.getByLabelText("Placa")).toHaveValue("ZZZ9Z99");
+  });
+  test("o que se digita durante o envio da correção pode ser salvo em seguida", async () => {
+    await abrirVeiculos();
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Salvar correção"));
+    mudar("Placa", "YYY8Y88");
+    await screen.findByText("Jardineira 1 foi corrigido.");
+    fireEvent.click(botao("Salvar correção"));
+    expect(await screen.findByText(/placa YYY8Y88/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  test("se os dados antigos não são mais aceitos, desfazer explica e não insiste", async () => {
+    await abrirVeiculos();
+    fireEvent.click(botao("Corrigir: Jardineira 1"));
+    mudar("Placa", "ZZZ9Z99");
+    fireEvent.click(botao("Salvar correção"));
+    await screen.findByText("Jardineira 1 foi corrigido.");
+    servidor({ "/vehicle/v1": falha(400) });
+    fireEvent.click(botao("Desfazer"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("os dados de antes não seguem as regras de hoje");
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
   });
   test("com a API anterior, sem lixeira, desfazer registra de novo", async () => {
     let lista = [{ id: "x", name: "Antigo", type: "Ônibus", plate: "AAA0A00", passengers: 35 }];
@@ -1284,6 +1354,7 @@ describe("viagens feitas", () => {
     await screen.findByText("Nenhuma viagem registrada nesse dia.");
     fireEvent.click(botao("Desfazer"));
     await screen.findByText(/, voltou\./);
+    expect(pedidos.some((p) => /^\/travel\/.+\/restore$/.test(p.url))).toBe(true);
     expect(screen.getByText("4 viagens, 8 km")).toBeInTheDocument();
   });
   test.each([
@@ -1319,6 +1390,24 @@ describe("retirar acessos", () => {
     expect(screen.queryByRole("button", { name: "Retirar acesso de Motorista" })).toBeNull();
     fireEvent.click(botao("Desfazer"));
     expect(await screen.findByRole("button", { name: "Retirar acesso de Motorista" })).toBeInTheDocument();
+  });
+  test("retirar de si mesma o acesso de Motorista também pede confirmação", async () => {
+    await buscar("ana@exemplo.test");
+    mudar("Dar acesso de", "DRIVER"); fireEvent.click(botao("Dar acesso"));
+    fireEvent.click(await screen.findByRole("button", { name: "Retirar acesso de Motorista" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Você sai do painel e precisa entrar de novo.");
+    expect(pedidos.some((p) => p.method === "delete")).toBe(false);
+  });
+  test("durante a gravação de uma pessoa, a busca de outra espera", async () => {
+    await buscar("rita@exemplo.test");
+    let responder;
+    servidor({ "/user/": () => new Promise((pronto) => { responder = pronto; }) });
+    mudar("Dar acesso de", "ADMIN"); fireEvent.click(botao("Dar acesso"));
+    await waitFor(() => expect(responder).toBeDefined());
+    mudar("E-mail", "ana@exemplo.test"); fireEvent.click(botao("Buscar cadastro"));
+    expect(screen.getByRole("heading", { name: "rita@exemplo.test" })).toBeInTheDocument();
+    responder({});
+    expect(await screen.findByText("rita@exemplo.test agora também tem acesso de Administração.")).toBeInTheDocument();
   });
   test("retirar o próprio acesso pede confirmação; a última administração fica", async () => {
     await buscar("ana@exemplo.test");

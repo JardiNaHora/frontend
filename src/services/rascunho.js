@@ -35,8 +35,18 @@ export const useRascunho = (nome, vazio, manter) => {
     setSituacao(guardar(chave, { autor, em, dados }) ? { em } : { falhou: true });
   }, [autor, chave, dados, manter, vazio]);
 
+  // Direto no aparelho: a pessoa pode ter saído da tela antes de a resposta chegar, e o rascunho já enviado não pode voltar.
+  const enviado = (enviados, proximo) => {
+    if (JSON.stringify(ler(chave)?.dados) === JSON.stringify(enviados)) {
+      if (nadaDigitado(proximo, vazio, manter)) esquecer(chave);
+      else guardar(chave, { autor, em: Date.now(), dados: proximo });
+    }
+    setDados((atual) => (atual === enviados ? proximo : atual)); // o que a pessoa mudou durante o envio fica
+  };
+
   return [dados, setDados, {
     ...situacao,
+    enviado,
     descartado: Boolean(descartado),
     descartar: () => { setDescartado(dados); setDados(vazio); },
     voltar: () => setDados(descartado),

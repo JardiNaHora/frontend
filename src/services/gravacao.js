@@ -23,7 +23,7 @@ export const useGravacao = () => {
       // O botão "Desfazer" some: o foco dele vai para o título.
       if (document.activeElement?.closest("[role=status]")) titulo.current?.focus();
       setFeito(null);
-      setFalha(typeof falhar === "function" ? falhar(motivo) : falhar);
+      setFalha(await (typeof falhar === "function" ? falhar(motivo) : falhar));
     }
     gravando.current = false;
     setEnviando(false);
@@ -43,6 +43,7 @@ export const useCadastro = ({ rascunho, caminho, vazio, corpo, ficha, nome, cois
   const gravacao = useGravacao();
   const { gravar, repetivel, setFalha, setFeito, titulo } = gravacao;
   const [dados, setDados, situacao] = useRascunho(rascunho, vazio, manter);
+  const { enviado } = situacao;
   const limpo = () => ({ ...vazio, ...Object.fromEntries(manter.map((campo) => [campo, dados[campo]])) });
 
   const criar = async (registro) => (await api.post(caminho, corpo(registro))).data;
@@ -54,24 +55,39 @@ export const useCadastro = ({ rascunho, caminho, vazio, corpo, ficha, nome, cois
     const { id, version, original, antes } = dados;
     return gravar(async () => {
       const gravado = id ? await mudar(id, dados, version) : await criar(dados);
-      // O que a pessoa mudou durante o envio fica.
-      setDados((atual) => (atual === dados ? antes || limpo() : atual));
+      enviado(dados, antes || limpo());
+      // Quem continuou digitando segue a partir do que acabou de ser gravado.
+      if (id) setDados((atual) => (atual.id === id ? { ...atual, version: gravado?.version, original: ficha(gravado || dados) } : atual));
       await recarregar();
       return {
         texto: `${nome(dados)} foi ${id ? "corrigid" : "registrad"}${final}.`,
         desfazer: () => (id ? mudar(id, original, gravado?.version) : tirar(gravado.id)),
         desfeito: id ? `${nome(original)} voltou a ser como era.` : `${nome(dados)} não está mais na lista.`,
       };
-    }, (motivo) => {
+    }, async (motivo) => {
       if (id && [404, 409].includes(motivo.response?.status)) {
         recarregar();
-        return { texto: `Outra pessoa mudou ou apagou ${coisa} antes de você. Confira na lista e corrija de novo.`, fim: true };
+        // O digitado fica. A versão passa a ser a de agora: salvar de novo é uma escolha de quem já foi avisado.
+        const atual = await api.get(`${caminho}/${id}`).then(({ data }) => data, (falha) => (falha.response?.status === 404 ? null : undefined));
+        if (atual) {
+          setDados((d) => (d.id === id ? { ...d, version: atual.version, original: ficha(atual) } : d));
+          return { texto: `Outra pessoa mudou ${coisa} antes de você. Veja na lista como está agora. Se salvar de novo, vale o que está no formulário.`, fim: true };
+        }
+        if (atual === null) {
+          setDados((d) => (d.id === id ? { ...Object.fromEntries(Object.keys(vazio).map((campo) => [campo, d[campo]])) } : d));
+          return { texto: `Outra pessoa apagou ${coisa} antes de você. Os dados continuam aqui, se quiser registrar de novo.`, fim: true };
+        }
       }
       return { texto: `Não foi possível ${id ? "corrigir" : "registrar"} ${coisa}. Os dados continuam aqui; tente de novo.` };
     });
   };
   // O que já estava digitado espera em "antes" e volta quando a correção termina.
   const corrigir = (registro) => {
+    if (dados.id && dados.id !== registro.id && Object.keys(vazio).some((campo) => dados[campo] !== dados.original?.[campo])) {
+      setFeito(null);
+      setFalha({ texto: "Salve ou cancele a correção aberta antes de começar outra.", fim: true });
+      return;
+    }
     const { antes, ...digitado } = dados;
     setFalha(null);
     setFeito(null);
@@ -100,11 +116,14 @@ export const useCadastro = ({ rascunho, caminho, vazio, corpo, ficha, nome, cois
     }, `Não foi possível apagar ${coisa}.`);
   const desfazer = () => {
     const { desfazer: acao, desfeito } = gravacao.feito;
-    return repetivel(async () => {
+    const repetir = () => gravar(async () => {
       await acao();
       await recarregar();
       return { texto: desfeito };
-    }, "Não foi possível desfazer.");
+    }, (motivo) => (motivo.response?.status === 400
+      ? { texto: "Não dá para desfazer: os dados de antes não seguem as regras de hoje. Tudo continua como está agora.", fim: true }
+      : { texto: "Não foi possível desfazer.", repetir }));
+    return repetir();
   };
   return { ...gravacao, dados, setDados, situacao, salvar, corrigir, cancelar, apagar, desfazer };
 };

@@ -12,15 +12,17 @@ Uma decisão por linha de título, com o motivo. Decisão tomada não se reabre 
 
 **A lista de ônibus, com placa, é só para quem entrou.** A API já exigia login nessa rota.
 
-**Apagar veículo só esconde.** O histórico de posições depende dele. "Desfazer" traz de volta.
+**Apagar veículo ou viagem só esconde.** "Desfazer" traz de volta o mesmo registro, mesmo que ele seja antigo e não siga as regras de hoje.
 
-**Se duas pessoas corrigem o mesmo registro, a segunda é avisada.** A API compara a versão (409). Um painel antigo, que não envia a versão, continua gravando como antes.
+**A API trabalha em UTC, seja qual for o fuso do servidor.** Sem isso, corrigir uma viagem deslocaria os horários.
+
+**Se duas pessoas corrigem o mesmo registro, a segunda é avisada.** O que ela digitou fica, e salvar de novo é escolha dela. A API compara a versão (409). Um painel antigo, que não envia a versão, continua gravando como antes.
 
 **Sempre sobra uma pessoa na Administração.** A API recusa retirar o último acesso (409). Quem perde um acesso sai na hora.
 
 **Cinco senhas erradas bloqueiam por 15 minutos.** Contam juntos o e-mail e o endereço de rede, para que um desconhecido não bloqueie a conta de outra pessoa. Escolha técnica.
 
-**Um aviso de proximidade a cada 15 minutos, no máximo.** Antes, repetia a cada posição recebida. Escolha técnica; muda em `PROXIMITY_INTERVAL_MINUTES`, na API.
+**Um aviso de proximidade a cada 15 minutos, no máximo.** Antes, repetia a cada posição recebida. Escolha técnica; muda em `NOTIFICATION_PROXIMITY_INTERVAL_MINUTES`, na API.
 
 **Viagens vão até as 22:00.** O quadro do site do campus, visto em 27/12/2026, tem viagem das 21:45 às 22:00. A API recusava.
 

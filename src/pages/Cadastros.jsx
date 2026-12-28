@@ -13,10 +13,10 @@ export const Cadastros = () => {
   const [email, setEmail] = useState("");
   const [pessoa, setPessoa] = useState(null);
   const [papel, setPapel] = useState("");
-  const [confirmar, setConfirmar] = useState(false);
+  const [confirmar, setConfirmar] = useState(null);
   const [erro, setErro] = useState(null);
   const gravacao = useGravacao();
-  const { titulo, feito, setFeito, setFalha, gravar, repetivel } = gravacao;
+  const { titulo, gravando, feito, setFeito, setFalha, gravar, repetivel } = gravacao;
 
   const buscar = async () => {
     try {
@@ -30,13 +30,14 @@ export const Cadastros = () => {
   };
   const enviarBusca = (evento) => {
     evento.preventDefault();
-    setPessoa(null); setPapel(""); setFeito(null); setFalha(null); setErro(null); setConfirmar(false);
+    if (gravando.current) return; // a resposta que falta é desta pessoa
+    setPessoa(null); setPapel(""); setFeito(null); setFalha(null); setErro(null); setConfirmar(null);
     buscar();
   };
 
   const trocar = async (metodo, qual) => {
     await api[metodo](`/user/${encodeURIComponent(pessoa.email)}/${qual}`);
-    setPessoa((atual) => atual && { ...atual, papeis: metodo === "post" ? [...new Set([...atual.papeis, qual])] : atual.papeis.filter((p) => p !== qual) });
+    setPessoa((atual) => atual?.email !== pessoa.email ? atual : { ...atual, papeis: metodo === "post" ? [...new Set([...atual.papeis, qual])] : atual.papeis.filter((p) => p !== qual) });
   };
   const deu = (qual) => ({ texto: `${pessoa.email} agora também tem acesso de ${PAPEIS[qual]}.`, desfazer: () => trocar("delete", qual) });
   const dar = () =>
@@ -46,7 +47,7 @@ export const Cadastros = () => {
       return deu(papel);
     }, { texto: "Não foi possível salvar. Tente de novo." });
   const retirar = (qual) => {
-    setConfirmar(false);
+    setConfirmar(null);
     const repetir = () => gravar(async () => {
       await trocar("delete", qual);
       return { texto: `${pessoa.email} não tem mais acesso de ${PAPEIS[qual]}. Já está valendo.`, desfazer: () => trocar("post", qual) };
@@ -84,17 +85,17 @@ export const Cadastros = () => {
               {tem.map((p) => (
                 <li key={p}>
                   <b>{PAPEIS[p]}</b>
-                  <button type="button" onClick={() => (p === "ADMIN" && pessoa.email === eu ? setConfirmar(true) : retirar(p))}>Retirar <span className="oculto">acesso de {PAPEIS[p]}</span></button>
+                  <button type="button" onClick={() => (pessoa.email === eu ? setConfirmar(p) : retirar(p))}>Retirar <span className="oculto">acesso de {PAPEIS[p]}</span></button>
                 </li>
               ))}
             </ul>
           )}
           {confirmar && (
             <div className="confirmar" role="alertdialog" aria-labelledby="pergunta">
-              <p id="pergunta"><b>Retirar o seu próprio acesso?</b> Você sai do painel e não consegue desfazer.</p>
+              <p id="pergunta"><b>Retirar o seu próprio acesso?</b> {confirmar === "ADMIN" ? "Você sai do painel e não consegue desfazer." : "Você sai do painel e precisa entrar de novo."}</p>
               <div className="acoes">
-                <button type="button" autoFocus onClick={() => { setConfirmar(false); titulo.current.focus(); }}>Manter o acesso</button>
-                <button type="button" onClick={() => retirar("ADMIN")}>Retirar o meu acesso</button>
+                <button type="button" autoFocus onClick={() => { setConfirmar(null); titulo.current.focus(); }}>Manter o acesso</button>
+                <button type="button" onClick={() => retirar(confirmar)}>Retirar o meu acesso</button>
               </div>
             </div>
           )}

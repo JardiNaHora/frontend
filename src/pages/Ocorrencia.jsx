@@ -53,8 +53,7 @@ export const Ocorrencia = ({ demonstracao }) => {
     }
     return gravar(async () => {
       const { id } = await dispatch(registrarOcorrencia(dados));
-      // O que a pessoa mudou durante o envio fica.
-      setDados((atual) => (atual === dados ? vazia : atual));
+      situacao.enviado(dados, vazia);
       return { texto: "Ocorrência registrada.", registrada: id, dados, desfazer: true };
     }, { texto: "Não foi possível registrar a ocorrência. Os dados continuam aqui." });
   };

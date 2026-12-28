@@ -43,6 +43,7 @@ export function respostasFicticias() {
   const apagados = [];
   // As viagens de exemplo mudam com o dia; por cima delas, ficam as registradas, corrigidas e apagadas na tela.
   const mudadas = new Map();
+  const viagensApagadas = new Map();
   const viagens = () => [...viagensDeExemplo().filter((v) => !mudadas.has(v.id)), ...[...mudadas.values()].filter(Boolean)];
   const viagem = ({ driver, vehicle, date, startTime, endTime, numberOfTrips, distanceTraveled }) => {
     const instante = (texto) => `${iso(texto)}T${texto.slice(11, 16)}:00Z`;
@@ -85,6 +86,8 @@ export function respostasFicticias() {
     ["delete", /^\/special-occurrence\/(.+)$/, (_, [, id]) => { ocorrencias.splice(0, ocorrencias.length, ...ocorrencias.filter((o) => o.id !== id)); }],
     ["get", /^\/vehicle\/all\/current-locations$/, () => frota()],
     ["get", /^\/vehicle(\?.*)?$/, () => ({ content: [...veiculos].sort((a, b) => a.name.localeCompare(b.name)), totalPages: 1 })],
+    ["get", /^\/vehicle\/(.+)$/, (_, [, id]) => veiculos.find((v) => v.id === id) || recusar(404)],
+    ["get", /^\/travel\/([^/?]+)$/, (_, [, id]) => viagens().find((v) => v.id === id) || recusar(404)],
     ["post", /^\/vehicle$/, ({ data }) => { numero += 1; const novo = { ...JSON.parse(data), id: `n${numero}`, version: 0 }; veiculos.push(novo); return novo; }],
     ["put", /^\/vehicle\/(.+)$/, ({ data }, [, id]) => {
       const i = veiculos.findIndex((v) => v.id === id);
@@ -100,7 +103,8 @@ export function respostasFicticias() {
       mudadas.set(id, nova);
       return nova;
     }],
-    ["delete", /^\/travel\/(.+)$/, (_, [, id]) => { if (!viagens().some((v) => v.id === id)) recusar(404); mudadas.set(id, null); }],
+    ["delete", /^\/travel\/(.+)$/, (_, [, id]) => { const v = viagens().find((v) => v.id === id) || recusar(404); viagensApagadas.set(id, v); mudadas.set(id, null); }],
+    ["post", /^\/travel\/(.+)\/restore$/, (_, [, id]) => { if (!viagensApagadas.has(id)) recusar(404); mudadas.set(id, viagensApagadas.get(id)); }],
     ["post", /^\/user\/(.+)\/(.+)$/, (_, [, email, papel]) => { papeis[email] = [...new Set([...papeis[email] || [], papel])]; }],
     ["delete", /^\/user\/(.+)\/(.+)$/, (_, [, email, papel]) => {
       if (papel === "ADMIN" && !Object.keys(papeis).some((e) => e !== email && papeis[e].includes("ADMIN"))) recusar(409);

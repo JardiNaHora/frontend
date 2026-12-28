@@ -19,5 +19,5 @@ O que o sistema precisa: a API (Java) ligada o dia todo, PostgreSQL com cópia, 
 1. Copiar o banco (`banco/copiar.sh`, na API) e restaurar a cópia em um banco vazio.
 2. Definir `FRONTEND_URL` com o endereço do painel e `DEVICE_KEY` com uma chave nova. Não definir `SIMULATE_POSITION`.
 3. Autorizar o endereço novo no login do Google.
-4. Compilar o painel com `REACT_APP_BACKEND_URL` vazio e repassar à API os caminhos listados em `local/nginx.conf`. As senhas de `local/exemplos.sql` são públicas: não usar em produção.
-5. Conferir no endereço real: entrar, sair, mapa, relatório e o envio do aparelho do ônibus.
+4. Compilar o painel com `REACT_APP_BACKEND_URL` vazio e repassar à API os caminhos listados em `local/nginx.conf`, com `X-Forwarded-For` e `X-Forwarded-Proto` do próprio proxy. Sem eles, cinco senhas erradas de um desconhecido bloqueiam a conta de outra pessoa. As senhas de `local/exemplos.sql` são públicas: não usar em produção.
+5. Conferir no endereço real: entrar com senha e com o Google, sair, mapa, o limite de senhas a partir de duas redes, relatório e o envio do aparelho do ônibus.
